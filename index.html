@@ -791,6 +791,56 @@
   html.face-mode .col-left{width:100%;align-items:center;gap:0;position:static}
   html.face-mode .timebox{display:none !important}
   html.face-mode .col-left .watch-zone .stack{width:min(94vw, 88vh * 0.6222)}
+
+  /* ============ 一键部署到桌面 ============ */
+  .install-wrap{
+    width:100%;display:flex;flex-direction:column;align-items:center;
+    gap:10px;margin:28px 0 6px;
+  }
+  .install-btn{
+    display:inline-flex;align-items:center;gap:9px;
+    padding:13px 26px;border-radius:999px;cursor:pointer;
+    font-family:var(--mono);font-size:12px;letter-spacing:.18em;color:rgba(238,245,255,.96);
+    background-color:rgba(11,19,36,.55);
+    background-image:linear-gradient(157deg, rgba(255,255,255,.115), rgba(255,255,255,.038) 34%, rgba(255,255,255,.072));
+    border:1px solid rgba(255,255,255,.20);
+    -webkit-backdrop-filter:blur(22px) saturate(180%);
+    backdrop-filter:blur(22px) saturate(180%);
+    box-shadow:0 14px 38px rgba(0,0,0,.46), 0 2px 6px rgba(0,0,0,.28),
+               inset 0 1.5px 0 rgba(255,255,255,.6), inset 0 -1px 0 rgba(0,0,0,.32);
+    transition:transform .18s cubic-bezier(.2,.9,.3,1), box-shadow .26s, background .26s, border-color .26s;
+  }
+  .install-btn .ico{font-size:15px;line-height:1;opacity:.9}
+  .install-btn:hover{
+    transform:translateY(-1px);
+    border-color:rgba(198,224,255,.6);
+    background-image:linear-gradient(157deg, rgba(255,255,255,.2), rgba(255,255,255,.075) 38%, rgba(255,255,255,.12));
+    box-shadow:0 20px 46px rgba(0,0,0,.5), inset 0 1.5px 0 rgba(255,255,255,.8);
+  }
+  .install-btn:active{transform:translateY(0) scale(.975)}
+  .install-btn.ready{
+    border-color:rgba(141,255,160,.55);
+    box-shadow:0 14px 38px rgba(30,120,80,.35), inset 0 1.5px 0 rgba(255,255,255,.7);
+  }
+  .install-btn:disabled{opacity:.55;cursor:default;transform:none}
+
+  .install-tip{
+    max-width:430px;padding:14px 18px;border-radius:18px;
+    font-size:11.5px;line-height:2.05;letter-spacing:.06em;color:rgba(206,220,240,.92);
+    background-color:rgba(10,18,34,.6);
+    background-image:linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.015));
+    border:1px solid rgba(255,255,255,.15);
+    box-shadow:0 14px 34px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.3);
+    animation:tipIn .25s ease both;
+  }
+  .install-tip b{color:#fff;font-weight:400}
+  .install-tip .k{
+    display:inline-block;padding:1px 7px;margin:0 2px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.22);font-family:var(--mono);font-size:11px;
+  }
+  @keyframes tipIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+  html.face-mode .install-wrap{display:none !important}
 </style>
 </head>
 <body>
@@ -1309,6 +1359,14 @@
       <span>引力方程 · 已送达</span>
       <i>点击任意处关闭</i>
     </div>
+  </div>
+
+  <!-- 一键部署到桌面（PWA 安装） -->
+  <div class="install-wrap" id="installWrap">
+    <button class="install-btn" id="btnInstall" type="button">
+      <span class="ico" aria-hidden="true">⤓</span>一键部署到桌面
+    </button>
+    <div class="install-tip" id="installTip" hidden></div>
   </div>
 
   <footer>《星际穿越》粉丝致敬作品 · 授时源 ntp.ntsc.ac.cn（国家授时中心）</footer>
@@ -2187,6 +2245,52 @@
     }
   });
 })();
+
+  /* ---- 一键部署到桌面 ---- */
+  (function(){
+    var wrap = document.getElementById("installWrap");
+    var btn = document.getElementById("btnInstall");
+    var tip = document.getElementById("installTip");
+    if (!wrap || !btn) return;
+
+    var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) ||
+                     navigator.standalone === true;
+    if (standalone){ wrap.style.display = "none"; return; }
+
+    var ua = navigator.userAgent;
+    var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var deferred = null;
+
+    function showTip(html){ tip.innerHTML = html; tip.hidden = false; }
+
+    window.addEventListener("beforeinstallprompt", function(e){
+      e.preventDefault();
+      deferred = e;
+      btn.classList.add("ready");
+    });
+
+    window.addEventListener("appinstalled", function(){
+      btn.classList.add("ready");
+      btn.disabled = true;
+      btn.innerHTML = '<span class="ico" aria-hidden="true">✓</span>已添加到桌面';
+      tip.hidden = true;
+    });
+
+    btn.addEventListener("click", function(){
+      if (deferred){
+        deferred.prompt();
+        deferred.userChoice.then(function(){ deferred = null; }).catch(function(){ deferred = null; });
+        return;
+      }
+      if (isIOS){
+        showTip('在 Safari 中：点底部的 <span class="k">分享</span> 按钮 → 上滑选 <b>「添加到主屏幕」</b> → 右上角 <b>「添加」</b>。<br>添加后从桌面图标打开，就是没有地址栏的全屏表盘。');
+      } else if (isIOS === false && /Safari/.test(ua) && !/Chrome|Edg|Firefox/.test(ua)){
+        showTip('当前是 Safari（非 iOS）：菜单栏 <b>文件 → 添加到程序坞</b>，或点地址栏右侧的 <span class="k">分享</span> 图标。');
+      } else {
+        showTip('当前浏览器没有提供一键安装接口。<br>请用 <b>Chrome / Edge</b> 打开本页，地址栏右侧会出现 <span class="k">安装</span> 图标；或打开浏览器菜单选 <b>「安装应用」/「添加到主屏幕」</b>。');
+      }
+    });
+  })();
 </script>
 
 <script>
