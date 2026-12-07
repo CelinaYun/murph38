@@ -827,6 +827,121 @@
   @keyframes tipIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 
   html.face-mode .install-wrap{display:none !important}
+
+  /* ============ 轮换佩戴记录 ============ */
+  .rot{
+    width:100%;margin:26px 0 6px;padding:22px 24px 20px;border-radius:24px;
+    background-color:rgba(9,16,32,.55);
+    background-image:linear-gradient(163deg,
+      rgba(255,255,255,.075) 0%, rgba(255,255,255,.022) 46%, rgba(255,255,255,.05) 100%);
+    border:1px solid rgba(255,255,255,.16);
+    -webkit-backdrop-filter:blur(24px) saturate(170%);
+    backdrop-filter:blur(24px) saturate(170%);
+    box-shadow:0 22px 62px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.44),
+               inset 0 -1px 0 rgba(0,0,0,.3);
+  }
+  .rot-head{
+    display:flex;align-items:baseline;justify-content:space-between;gap:14px;
+    flex-wrap:wrap;margin-bottom:16px;
+  }
+  .rot-head h2{font-family:var(--mono);font-size:11px;font-weight:300;letter-spacing:.28em;color:var(--ink2)}
+  .rot-now{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:rgba(160,215,255,.95)}
+
+  .rot-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .rot-card{
+    position:relative;padding:15px 16px 14px;border-radius:18px;
+    background-color:rgba(10,18,34,.42);
+    background-image:linear-gradient(160deg, rgba(255,255,255,.06), rgba(255,255,255,.012));
+    border:1px solid rgba(255,255,255,.13);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.26), inset 0 -1px 0 rgba(0,0,0,.24);
+    transition:border-color .25s, box-shadow .25s, background-color .25s;
+  }
+  .rot-card.on{
+    border-color:rgba(141,255,160,.5);
+    background-color:rgba(16,42,42,.45);
+    box-shadow:0 12px 30px rgba(20,120,80,.25), inset 0 1px 0 rgba(255,255,255,.4);
+  }
+  .rot-card.warn{border-color:rgba(255,206,120,.55)}
+  .rot-card.dead{border-color:rgba(255,120,120,.55);background-color:rgba(48,18,18,.42)}
+
+  .rot-top{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+  .rot-aw{
+    width:22px;height:22px;border-radius:50%;flex:0 0 auto;
+    display:inline-flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:11px;color:#0a1420;
+    background:linear-gradient(160deg,#9ec8ff,#6ea8e8);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7);
+  }
+  .rot-aw.alt{background:linear-gradient(160deg,#ffd9a0,#e8b56e)}
+  .rot-name{font-size:12.5px;letter-spacing:.08em;color:var(--ink)}
+  .rot-state{
+    margin-left:auto;font-family:var(--mono);font-size:10px;letter-spacing:.14em;
+    padding:3px 9px;border-radius:999px;
+    color:rgba(200,215,235,.85);border:1px solid rgba(255,255,255,.14);
+  }
+  .rot-card.on .rot-state{color:#b8ffcb;border-color:rgba(141,255,160,.4)}
+  .rot-card.warn .rot-state{color:#ffd9a0;border-color:rgba(255,206,120,.4)}
+  .rot-card.dead .rot-state{color:#ffb3b3;border-color:rgba(255,120,120,.4)}
+
+  .rot-meta{display:grid;grid-template-columns:1fr;gap:5px;margin-bottom:11px}
+  .rot-meta > div{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:10.5px}
+  .rot-meta span{color:rgba(150,170,196,.85);letter-spacing:.1em}
+  .rot-meta b{color:rgba(232,240,252,.95);font-weight:300;letter-spacing:.03em}
+
+  .rot-bar{height:3px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:9px}
+  .rot-bar i{display:block;height:100%;width:0%;border-radius:999px;
+    background:linear-gradient(90deg,#8fd0ff,#9ec8ff);transition:width .4s ease}
+  .rot-card.warn .rot-bar i{background:linear-gradient(90deg,#ffd9a0,#ffb35c)}
+  .rot-card.dead .rot-bar i{background:linear-gradient(90deg,#ff9c9c,#ff6b6b)}
+
+  .rot-hint{font-family:var(--mono);font-size:10px;line-height:1.85;letter-spacing:.06em;
+    color:rgba(160,180,206,.85);min-height:2.6em}
+  .rot-card.warn .rot-hint{color:rgba(255,214,160,.95)}
+  .rot-card.dead .rot-hint{color:rgba(255,175,175,.95)}
+
+  .rot-btn{
+    width:100%;margin-top:11px;padding:9px 10px;border-radius:999px;cursor:pointer;
+    font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:rgba(238,245,255,.96);
+    background-color:rgba(11,19,36,.5);
+    background-image:linear-gradient(157deg, rgba(255,255,255,.1), rgba(255,255,255,.03) 40%, rgba(255,255,255,.06));
+    border:1px solid rgba(255,255,255,.18);
+    box-shadow:inset 0 1.2px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.28);
+    transition:transform .16s, border-color .22s, background .22s, box-shadow .22s;
+  }
+  .rot-btn:hover{border-color:rgba(198,224,255,.55);transform:translateY(-1px)}
+  .rot-btn:active{transform:translateY(0) scale(.985)}
+  .rot-card.on .rot-btn{opacity:.5;cursor:default;transform:none}
+  .rot-btn.ghost{width:auto;margin:0;padding:8px 16px}
+  .rot-btn.danger{border-color:rgba(255,130,130,.6);color:#ffd2d2}
+
+  .rot-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .rot-msg{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:rgba(160,215,255,.95);
+    opacity:0;transition:opacity .2s;
+  }
+  .rot-msg.show{opacity:1}
+
+  .rot-hist{list-style:none;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+  .rot-hist li{
+    display:flex;align-items:baseline;gap:10px;padding:5px 0;
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;
+    color:rgba(180,198,222,.9);
+  }
+  .rot-hist li b{color:rgba(232,240,252,.96);font-weight:400;min-width:52px}
+  .rot-hist li span{color:rgba(160,180,206,.85)}
+  .rot-hist li em{margin-left:auto;font-style:normal;color:rgba(150,175,205,.75)}
+  .rot-hist li.empty{justify-content:center;color:rgba(150,170,196,.6)}
+
+  @media (max-width:1080px){
+    .rot{padding:18px 16px 16px;border-radius:20px}
+    .rot-cards{grid-template-columns:1fr}
+  }
+  html.face-mode .rot{display:none !important}
+
+  .rot-note{
+    margin-top:12px;font-family:var(--mono);font-size:9.5px;line-height:1.9;letter-spacing:.05em;
+    color:rgba(140,160,186,.75);
+  }
 </style>
 </head>
 <body>
@@ -1354,6 +1469,58 @@
     </button>
     <div class="install-tip" id="installTip" hidden></div>
   </div>
+
+  <!-- 两块手表的轮换佩戴记录 -->
+  <section class="rot" id="rotRoot">
+    <div class="rot-head">
+      <h2>轮换佩戴记录</h2>
+      <div class="rot-now" id="rotNow">当前佩戴：未佩戴</div>
+    </div>
+
+    <div class="rot-cards">
+      <article class="rot-card" data-w="A">
+        <div class="rot-top">
+          <span class="rot-aw">A</span>
+          <span class="rot-name">手表 A</span>
+          <span class="rot-state" data-state>未佩戴</span>
+        </div>
+        <div class="rot-meta">
+          <div><span>最近佩戴</span><b data-on>—</b></div>
+          <div><span>最近摘下</span><b data-off>—</b></div>
+          <div><span>已静置</span><b data-rest>—</b></div>
+        </div>
+        <div class="rot-bar"><i data-bar></i></div>
+        <p class="rot-hint" data-hint>还没有记录</p>
+        <button class="rot-btn" type="button" data-wear="A">戴上手 A</button>
+      </article>
+
+      <article class="rot-card" data-w="B">
+        <div class="rot-top">
+          <span class="rot-aw alt">B</span>
+          <span class="rot-name">手表 B</span>
+          <span class="rot-state" data-state>未佩戴</span>
+        </div>
+        <div class="rot-meta">
+          <div><span>最近佩戴</span><b data-on>—</b></div>
+          <div><span>最近摘下</span><b data-off>—</b></div>
+          <div><span>已静置</span><b data-rest>—</b></div>
+        </div>
+        <div class="rot-bar"><i data-bar></i></div>
+        <p class="rot-hint" data-hint>还没有记录</p>
+        <button class="rot-btn" type="button" data-wear="B">戴上手 B</button>
+      </article>
+    </div>
+
+    <div class="rot-foot">
+      <button class="rot-btn ghost" id="rotOff" type="button">摘下当前手表</button>
+      <button class="rot-btn ghost" id="rotClear" type="button">清空记录</button>
+      <span class="rot-msg" id="rotMsg"></span>
+    </div>
+
+    <ol class="rot-hist" id="rotHist"><li class="empty">暂无记录</li></ol>
+
+    <p class="rot-note">静置时长按机芯 80 小时动力储备估算（H-10），仅作上链提醒；实际以说明书为准。记录保存在本机浏览器，不会上传。</p>
+  </section>
 
   <footer>《星际穿越》粉丝致敬作品 · 授时源 ntp.ntsc.ac.cn（国家授时中心）</footer>
 </main>
@@ -2230,6 +2397,217 @@
       if (Math.abs(target - sp.p) > 40) catchup = true;
     }
   });
+
+  /* ================================================================
+     轮换佩戴记录 Wear-rotation log
+     · 以页面已校准的 trueNow() 记时，避免本机时钟偏差
+     · 数据存 localStorage，结构 {v,current,since,seg:[{w,from,to}]}
+     ================================================================ */
+  var ROT_KEY = "murph38.rotation.v1";
+  var ROT_NAME = { A: "手表 A", B: "手表 B" };
+  var ROT_RESERVE_H = 80;          /* H-10 动力储备 80 小时 */
+
+  var rot = null;
+  try { rot = JSON.parse(localStorage.getItem(ROT_KEY) || "null"); } catch (e) { rot = null; }
+  if (!rot || rot.v !== 1 || !Array.isArray(rot.seg)) rot = { v: 1, current: null, since: null, seg: [] };
+
+  /* 数据自检：修掉未来时间戳、负区间、异常字段 */
+  (function rotSanitize(){
+    var now = trueNow(), keep = [];
+    rot.seg.forEach(function(sg){
+      if (!sg || (sg.w !== "A" && sg.w !== "B") || !isFinite(sg.from)) return;
+      if (sg.from > now) sg.from = now;
+      if (sg.to != null){
+        if (!isFinite(sg.to) || sg.to < sg.from) sg.to = sg.from;
+        if (sg.to > now) sg.to = now;
+      }
+      keep.push(sg);
+    });
+    rot.seg = keep;
+    if (rot.current !== "A" && rot.current !== "B") rot.current = null;
+    if (rot.current && !isFinite(rot.since)) rot.current = null;
+    if (rot.current){
+      var open = rot.seg[rot.seg.length - 1];
+      if (!open || open.w !== rot.current || open.to != null){
+        rot.seg.push({ w: rot.current, from: rot.since, to: null });
+      }
+    } else {
+      var lst = rot.seg[rot.seg.length - 1];
+      if (lst && lst.to == null) lst.to = lst.from;   /* 无当前手表但结尾未闭合 → 补闭合 */
+    }
+  })();
+
+  var rotRoot = document.getElementById("rotRoot");
+  var rotNowEl = document.getElementById("rotNow");
+  var rotMsgEl = document.getElementById("rotMsg");
+  var rotHistEl = document.getElementById("rotHist");
+
+  function rotSave(){
+    try { localStorage.setItem(ROT_KEY, JSON.stringify(rot)); }
+    catch (e) { rotSay("浏览器限制了本地存储，本条记录仅本次有效"); }
+  }
+
+  var rotMsgTimer = 0;
+  function rotSay(text){
+    if (!rotMsgEl) return;
+    rotMsgEl.textContent = text;
+    rotMsgEl.classList.add("show");
+    clearTimeout(rotMsgTimer);
+    rotMsgTimer = setTimeout(function(){ rotMsgEl.classList.remove("show"); }, 2800);
+  }
+
+  function rotDate(ms){
+    try{
+      return new Intl.DateTimeFormat("zh-CN", {
+        timeZone: activeCity.tz, month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      }).format(new Date(ms)).replace(/\//g, "-");
+    }catch(e){ return "—"; }
+  }
+
+  function rotDur(ms){
+    if (ms == null || !isFinite(ms) || ms < 0) return "—";
+    var m = Math.floor(ms / 60000);
+    var d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mi = m % 60;
+    if (d > 0) return d + " 天 " + h + " 小时";
+    if (h > 0) return h + " 小时 " + mi + " 分";
+    return mi + " 分钟";
+  }
+
+  function rotLastOf(w, key){
+    for (var i = rot.seg.length - 1; i >= 0; i--){
+      if (rot.seg[i].w === w && rot.seg[i][key] != null) return rot.seg[i][key];
+    }
+    return null;
+  }
+
+  function rotWear(w){
+    var now = trueNow();
+    if (rot.current === w){ rotSay(ROT_NAME[w] + " 已在佩戴中，未重复记录"); return; }
+    var last = rot.seg[rot.seg.length - 1];
+    if (rot.current && last && last.to == null) last.to = Math.max(now, last.from);
+    rot.seg.push({ w: w, from: now, to: null });
+    rot.current = w; rot.since = now;
+    rotSave(); rotRender();
+    rotSay("已切换到 " + ROT_NAME[w] + "，开始计时");
+  }
+
+  function rotOff(){
+    if (!rot.current){ rotSay("当前没有佩戴中的手表"); return; }
+    var now = trueNow();
+    var last = rot.seg[rot.seg.length - 1];
+    if (last && last.to == null) last.to = Math.max(now, last.from);
+    var w = rot.current;
+    rot.current = null; rot.since = null;
+    rotSave(); rotRender();
+    rotSay(ROT_NAME[w] + " 的摘下时间已记录");
+  }
+
+  var rotArm = 0, rotArmTimer = 0;
+  function rotClear(){
+    var btn = document.getElementById("rotClear");
+    if (!btn) return;
+    if (!rotArm){
+      rotArm = 1;
+      btn.textContent = "再点一次清空";
+      btn.classList.add("danger");
+      clearTimeout(rotArmTimer);
+      rotArmTimer = setTimeout(function(){
+        rotArm = 0; btn.textContent = "清空记录"; btn.classList.remove("danger");
+      }, 3000);
+      return;
+    }
+    clearTimeout(rotArmTimer);
+    rotArm = 0; btn.textContent = "清空记录"; btn.classList.remove("danger");
+    rot = { v: 1, current: null, since: null, seg: [] };
+    rotSave(); rotRender();
+    rotSay("记录已清空");
+  }
+
+  function rotRender(){
+    var now = trueNow();
+
+    ["A", "B"].forEach(function(w){
+      var card = document.querySelector('.rot-card[data-w="' + w + '"]');
+      if (!card) return;
+      var on = rot.current === w;
+      var stateEl = card.querySelector("[data-state]");
+      var onEl = card.querySelector("[data-on]");
+      var offEl = card.querySelector("[data-off]");
+      var restEl = card.querySelector("[data-rest]");
+      var bar = card.querySelector("[data-bar]");
+      var hint = card.querySelector("[data-hint]");
+      var btn = card.querySelector("[data-wear]");
+
+      var lastOn = on ? rot.since : rotLastOf(w, "from");
+      var lastOff = rotLastOf(w, "to");
+      onEl.textContent = lastOn ? rotDate(lastOn) : "—";
+      offEl.textContent = lastOff ? rotDate(lastOff) : "—";
+      card.classList.toggle("on", on);
+      if (btn) btn.textContent = on ? "正在佩戴" : ("戴上手 " + w);
+
+      if (on){
+        stateEl.textContent = "佩戴中";
+        restEl.textContent = "佩戴中";
+        bar.style.width = "0%";
+        hint.textContent = "手表在腕上，动力靠手腕补充";
+        card.classList.remove("warn", "dead");
+      } else if (lastOff != null){
+        var rest = Math.max(0, now - lastOff);
+        var restH = rest / 3600000;
+        var leftH = ROT_RESERVE_H - restH;
+        stateEl.textContent = leftH <= 0 ? "已停走" : "静置中";
+        restEl.textContent = rotDur(rest);
+        bar.style.width = Math.min(100, restH / ROT_RESERVE_H * 100).toFixed(1) + "%";
+        if (leftH <= 0){
+          hint.textContent = "静置已超 " + ROT_RESERVE_H + " 小时，大概率停走，需要重新上链并对时";
+        } else if (leftH <= 8){
+          hint.textContent = "只剩约 " + Math.ceil(leftH) + " 小时动力，建议今天上链";
+        } else {
+          hint.textContent = "理论剩余约 " + Math.floor(leftH) + " 小时动力";
+        }
+        card.classList.toggle("warn", leftH <= 8 && leftH > 0);
+        card.classList.toggle("dead", leftH <= 0);
+      } else {
+        stateEl.textContent = "未佩戴";
+        restEl.textContent = "—";
+        bar.style.width = "0%";
+        hint.textContent = "还没有佩戴记录";
+        card.classList.remove("warn", "dead");
+      }
+    });
+
+    if (rotNowEl){
+      rotNowEl.textContent = rot.current
+        ? "当前佩戴：" + ROT_NAME[rot.current] + " · 已连续 " + rotDur(Math.max(0, now - rot.since))
+        : "当前佩戴：未佩戴";
+    }
+
+    if (rotHistEl){
+      var list = rot.seg.slice(-8).reverse();
+      rotHistEl.innerHTML = list.length ? list.map(function(sg){
+        var closed = sg.to != null;
+        var dur = (closed ? sg.to : now) - sg.from;
+        return "<li><b>" + ROT_NAME[sg.w] + "</b><span>" +
+               rotDate(sg.from) + " → " + (closed ? rotDate(sg.to) : "至今") +
+               "</span><em>" + rotDur(dur) + "</em></li>";
+      }).join("") : '<li class="empty">暂无记录</li>';
+    }
+  }
+
+  if (rotRoot){
+    rotRoot.addEventListener("click", function(e){
+      var target = e.target;
+      if (!target || !target.closest) return;
+      var wearBtn = target.closest("[data-wear]");
+      if (wearBtn){ rotWear(wearBtn.getAttribute("data-wear")); return; }
+      if (target.closest("#rotOff")){ rotOff(); return; }
+      if (target.closest("#rotClear")){ rotClear(); return; }
+    });
+    rotRender();
+    setInterval(rotRender, 1000);
+  }
+
 })();
 
   /* ---- 一键部署到桌面 ---- */

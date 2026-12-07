@@ -34,7 +34,13 @@
 
 ![彩蛋](docs/screens/03-eureka.jpg)
 
-### 3 · 表盘模式
+### 3 · 轮换佩戴记录
+
+两块表轮着戴：点一下「戴上手 A / B」即自动结算上一块的摘下时间和新一块的佩戴起点，并保留完整历史。每块表显示最近佩戴、最近摘下、已静置时长，以及按 80 小时动力储备估算的剩余动力——到点提醒你上链，别让表停了。
+
+![轮换佩戴记录](docs/screens/05-rotation.jpg)
+
+### 4 · 表盘模式
 
 `?face` 参数隐藏所有面板，只留全屏表盘，配合「添加到主屏幕」就是点开即表盘的桌面图标。
 
@@ -52,6 +58,7 @@
 | **彩蛋** | 全屏五维空间 + 提线木偶 + 摩尔斯电码（详见下节） |
 | **表盘模式** | `?face` 极简全屏，适合做主屏图标 |
 | **PWA** | manifest + Service Worker，可添加到 iOS / Android 主屏，离线可用 |
+| **轮换佩戴记录** | 手表 A / B 一键切换，自动记录摘下与佩戴时间；显示最近佩戴/摘下、已静置时长、80 小时动力储备倒计时与上链提醒；完整历史可回溯，数据存 localStorage，支持两步确认清空 |
 | **响应式布局** | 桌面左右分栏（左表盘 / 右地图，左栏 sticky），≤1080px 自动单列 |
 
 ## 彩蛋：五维空间
@@ -98,7 +105,7 @@ E2 ·        K  —·—     A  ·—
 ├── manifest.webmanifest              # PWA 清单
 ├── dial.webp                         # 透明底表盘图（640px），供 Scriptable 小组件使用
 ├── murph38-scriptable-widget.js      # iOS 桌面小组件脚本（Scriptable）
-├── docs/screens/                     # README 展示截图
+├── docs/screens/                     # README 展示截图（含轮换记录）
 ├── deploy/
 │   ├── murph38-ios-pwa.zip           # 静态托管部署包（含 _headers）
 │   └── murph38/                      # 部署目录（index.html + manifest + 表盘图）
