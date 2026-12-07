@@ -951,6 +951,81 @@
     margin-top:12px;font-family:var(--mono);font-size:9.5px;line-height:1.9;letter-spacing:.05em;
     color:rgba(140,160,186,.75);
   }
+
+  /* ============ 动力参数与判定 ============ */
+  .rot-spec{
+    display:flex;align-items:center;gap:8px;margin:10px 0 0;
+    font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;color:rgba(150,172,198,.9);
+  }
+  .rot-spec [data-spec]{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rot-spec .src{
+    padding:1px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.16);
+    font-size:9px;letter-spacing:.1em;flex:0 0 auto;
+  }
+  .rot-spec .src.auto{color:#a8d8ff;border-color:rgba(140,200,255,.35)}
+  .rot-spec .src.manual{color:#ffd9a0;border-color:rgba(255,205,140,.38)}
+  .rot-spec .src.fallback{color:#ffb3b3;border-color:rgba(255,140,140,.38)}
+  .rot-spec-btn{
+    flex:0 0 auto;padding:3px 9px;border-radius:999px;cursor:pointer;
+    font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:rgba(210,225,245,.9);
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);
+  }
+  .rot-spec-btn:hover{border-color:rgba(180,215,255,.5);color:#fff}
+
+  .rot-judge{
+    margin-top:11px;padding:10px 12px;border-radius:13px;
+    background:rgba(8,15,28,.5);border:1px solid rgba(255,255,255,.1);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16);
+  }
+  .rot-jrow{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:10px;line-height:1.9}
+  .rot-jrow span{color:rgba(150,172,198,.9);letter-spacing:.08em}
+  .rot-jrow b{font-weight:400;color:rgba(235,243,255,.96);letter-spacing:.02em}
+  .rot-judge p{margin-top:5px;font-family:var(--mono);font-size:9.5px;line-height:1.8;
+    letter-spacing:.04em;color:rgba(158,180,206,.92)}
+  .rot-judge[data-level="ample"]{border-color:rgba(120,220,170,.32)}
+  .rot-judge[data-level="soon"]{border-color:rgba(255,206,120,.38)}
+  .rot-judge[data-level="urgent"]{border-color:rgba(255,150,90,.45)}
+  .rot-judge[data-level="dead"]{border-color:rgba(255,110,110,.5)}
+  .rot-judge[data-level="soon"] b[data-level]{color:#ffd9a0}
+  .rot-judge[data-level="urgent"] b[data-level]{color:#ffb27a}
+  .rot-judge[data-level="dead"] b[data-level]{color:#ff9c9c}
+  .rot-judge[data-level="ample"] b[data-level]{color:#9fe9c3}
+
+  .rot-form{
+    margin-top:10px;padding:11px 12px;border-radius:14px;
+    background:rgba(10,18,34,.6);border:1px solid rgba(180,210,250,.25);
+    display:grid;gap:8px;
+  }
+  .rot-form[hidden]{display:none}
+  .rot-form label{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:9.5px;
+    letter-spacing:.06em;color:rgba(170,190,214,.95)}
+  .rot-form label span{flex:0 0 5.4em}
+  .rot-form input[type=text],.rot-form input[type=number]{
+    flex:1;min-width:0;font-family:var(--mono);font-size:10.5px;color:#eaf2ff;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);
+    border-radius:8px;padding:4px 8px;outline:none;
+  }
+  .rot-form input:focus{border-color:rgba(160,205,255,.6)}
+  .rot-form .chk{gap:8px}
+  .rot-form .chk input{accent-color:#7fb2ff}
+  .rot-form .acts{display:flex;gap:8px;margin-top:2px}
+  .rot-form .acts button{
+    padding:5px 12px;border-radius:999px;cursor:pointer;font-family:var(--mono);font-size:9.5px;
+    letter-spacing:.1em;color:rgba(235,243,255,.95);
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);
+  }
+  .rot-form .acts button[type=submit]{background:rgba(110,170,255,.22);border-color:rgba(160,205,255,.55)}
+  .rot-form .err{font-family:var(--mono);font-size:9.5px;color:#ffb3b3;letter-spacing:.04em}
+
+  .rot-jrow em[data-conf]{
+    margin-left:auto;font-style:normal;font-family:var(--mono);font-size:9px;
+    letter-spacing:.06em;color:rgba(150,172,198,.85);
+  }
+  .rot-warn{
+    margin-top:6px;font-family:var(--mono);font-size:9px;line-height:1.7;
+    letter-spacing:.03em;color:rgba(255,190,140,.92);
+  }
+  .rot-warn[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -1535,6 +1610,608 @@
 </main>
 
 <script>
+/*__PR_BEGIN__*/
+/* ==== 内联：power-reserve.js（构建注入，勿手改） ==== */
+/* ============================================================================
+ * power-reserve.js — 手表摘下后动力储备预估（SOC 估算）
+ * 实现依据：power-reserve-estimator-prompt.md 的 A1–A5 与输出契约第 6 节
+ *
+ * 约束：纯函数、无副作用、时间戳全部由外部注入（Clock），不读系统时间。
+ * 运行环境：浏览器（window.PowerReserve）与 Node（module.exports）通用，ES5 语法。
+ * ==========================================================================*/
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.PowerReserve = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  /* ---------------------------------------------------------------- 常量 */
+  var CONST = {
+    K_WIND_BASE: 0.10,          // 佩戴时基础上链速率 SOC/小时
+    Q_PER_HOUR: 1.67e-5,        // 过程噪声（约 2%/天）
+    ACTIVITY: { SEDENTARY: 0.30, DAILY: 1.00, SPORT: 2.00 },
+    ACCEL_SEDENTARY_MAX: 0.5,
+    ACCEL_SPORT_MIN: 2.0,
+    OFF_WRIST_MS: 5 * 60 * 1000,   // 连续无接触 5 分钟 → 摘下
+    ON_WRIST_MS: 2 * 60 * 1000,    // 连续有接触 2 分钟 → 戴上
+    TICK_STOP_MS: 30 * 1000,       // 走时信号消失 30 秒 → 停走
+    R_FULL: 1e-4,                  // 满链锚定观测噪声
+    R_STOPPED: 1e-4,               // 停走观测噪声
+    R_WEAK: 2.5e-3,                // 弱观测噪声
+    Z80: 1.2816,                   // 80% 区间系数
+    KAPPA: [                       // 尾段非线性修正
+      { min: 0.20, k: 1.00 },
+      { min: 0.10, k: 0.92 },
+      { min: 0.00, k: 0.80 }
+    ],
+    VERDICT: { AMPLE: 48, NOTICE: 24, CRITICAL: 6 },
+    CONFIDENCE_FLOOR: 0.4,
+    RETICK_SOC: 0.35,              // 停走后恢复走时 → 保守锚定
+    CATEGORY_DEFAULT: { AUTO: 40, MANUAL: 38 },
+    WEIGHT: { MANUAL: 1.0, MODEL: 1.0, SERIES: 0.85, BRAND: 0.70, CATEGORY: 0.50 },
+    SUSPECT_FACTOR: 0.8,
+    SUSPECT_JACCARD: 0.86,
+    SUSPECT_EDIT: 2,
+    OVERRIDE_CONFLICT: 0.30,
+    STALE_ANCHOR_H: 72
+  };
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function isNum(v) { return typeof v === "number" && isFinite(v); }
+  function validReserve(v) { return isNum(v) && v > 0 && v <= 1000; }
+
+  /* ------------------------------------------------------------ 归一化 */
+  var BRAND_ALIAS = {
+    "精工": "seiko", "汉米尔顿": "hamilton", "雪铁纳": "certina", "浪琴": "longines",
+    "帝舵": "tudor", "劳力士": "rolex", "欧米茄": "omega", "天梭": "tissot",
+    "美度": "mido", "豪利时": "oris", "诺莫斯": "nomos", "上海": "shanghai", "苹果": "apple"
+  };
+
+  function normalize(s) {
+    if (s == null) return "";
+    var t = String(s).toLowerCase().trim();
+    t = t.replace(/[\s\-_.·/\\]/g, "");
+    t = t.replace(/(j1|k1|s1|p1)$/g, "");     // 去地区后缀
+    return BRAND_ALIAS[t] || t;
+  }
+
+  function tokens(s) {
+    var n = normalize(s).replace(/([a-z]+)(\d+)/g, "$1 $2");
+    return n.split(/[^a-z0-9\u4e00-\u9fa5]+/).filter(function (x) { return !!x; });
+  }
+
+  function jaccard(a, b) {
+    var A = tokens(a), B = tokens(b);
+    if (!A.length || !B.length) return 0;
+    var inter = 0, seen = {};
+    A.forEach(function (x) { seen[x] = 1; });
+    B.forEach(function (x) { if (seen[x]) inter++; });
+    var union = A.length + B.length - inter;
+    return union ? inter / union : 0;
+  }
+
+  function editDistance(a, b) {
+    a = a || ""; b = b || "";
+    if (a === b) return 0;
+    var m = a.length, n = b.length;
+    if (!m) return n;
+    if (!n) return m;
+    var prev = [], cur = [], i, j;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) {
+        var cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      }
+      prev = cur.slice();
+    }
+    return prev[n];
+  }
+
+  /* -------------------------------------------------------------- 仓储 */
+  function createRepository(db) {
+    var models = [], calibers = {};
+    (db.brands || []).forEach(function (b) {
+      (b.models || []).forEach(function (m) {
+        models.push({
+          brand: b.brand, brandN: normalize(b.brand),
+          model: m.model, modelN: normalize(m.model),
+          aliases: (m.aliases || []).map(normalize),
+          series: m.series || null, seriesN: normalize(m.series || ""),
+          caliber: m.caliber || null, caliberN: normalize(m.caliber || ""),
+          tFullHours: m.tFullHours, windingType: m.windingType,
+          hasMainspring: m.hasMainspring !== false
+        });
+      });
+    });
+    (db.calibers || []).forEach(function (c) {
+      calibers[normalize(c.caliber)] = c;
+    });
+
+    function brandIs(target, rec) {
+      if (!target) return true;
+      return rec.brandN === target || rec.brandN.indexOf(target) > -1 || target.indexOf(rec.brandN) > -1;
+    }
+
+    return {
+      all: function () { return models.slice(); },
+
+      /* 型号全等（含别名） */
+      findModelExact: function (brand, model) {
+        var b = normalize(brand), m = normalize(model);
+        if (!m) return null;
+        for (var i = 0; i < models.length; i++) {
+          var r = models[i];
+          if (!brandIs(b, r)) continue;
+          if (r.modelN === m || r.aliases.indexOf(m) > -1) return r;
+        }
+        return null;
+      },
+
+      /* 机芯号全等 */
+      findCaliber: function (brand, caliber) {
+        var b = normalize(brand), c = normalize(caliber);
+        if (!c) return null;
+        for (var i = 0; i < models.length; i++) {
+          var r = models[i];
+          if (!brandIs(b, r)) continue;
+          if (r.caliberN && (r.caliberN === c || r.caliberN.indexOf(c) > -1)) return r;
+        }
+        var cHit = calibers[c];
+        if (cHit) {
+          for (var k = 0; k < models.length; k++) {
+            if (models[k].caliberN === c && (!b || brandIs(b, models[k]))) return models[k];
+          }
+        }
+        return null;
+      },
+
+      /* 模糊匹配（编辑距离 / Jaccard） */
+      findModelFuzzy: function (brand, model) {
+        var b = normalize(brand), m = normalize(model);
+        if (!m) return null;
+        var best = null;
+        for (var i = 0; i < models.length; i++) {
+          var r = models[i];
+          if (!brandIs(b, r)) continue;
+          var cands = [r.modelN].concat(r.aliases);
+          for (var j = 0; j < cands.length; j++) {
+            var c = cands[j];
+            var d = editDistance(m, c);
+            var jac = jaccard(m, c);
+            if (d <= CONST.SUSPECT_EDIT || jac >= CONST.SUSPECT_JACCARD) {
+              var score = jac - d * 0.05;
+              if (!best || score > best.score) best = { rec: r, score: score };
+            }
+          }
+        }
+        return best ? best.rec : null;
+      },
+
+      /* 同品牌同系列的中位数 */
+      findSeriesMedian: function (brand, series) {
+        var b = normalize(brand), s = normalize(series);
+        if (!s) return null;
+        var vals = [], label = null;
+        models.forEach(function (r) {
+          if (!brandIs(b, r)) return;
+          if (r.seriesN === s || r.seriesN.indexOf(s) > -1 || s.indexOf(r.seriesN) > -1) {
+            if (validReserve(r.tFullHours)) vals.push(r.tFullHours);
+            label = label || (r.brand + " " + r.series);
+          }
+        });
+        if (!vals.length) return null;
+        vals.sort(function (x, y) { return x - y; });
+        var mid = Math.floor(vals.length / 2);
+        var median = vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+        return { tFullHours: median, matched: label };
+      },
+
+      /* 品牌自动机械中位数 */
+      brandMedian: function (brand, windingType) {
+        var b = normalize(brand);
+        if (!b) return null;
+        var vals = [], names = [];
+        models.forEach(function (r) {
+          if (!brandIs(b, r)) return;
+          if (windingType && r.windingType !== windingType) return;
+          if (r.hasMainspring === false) return;
+          if (validReserve(r.tFullHours)) vals.push(r.tFullHours);
+          names.push(r.brand);
+        });
+        if (!vals.length) return null;
+        vals.sort(function (x, y) { return x - y; });
+        var mid = Math.floor(vals.length / 2);
+        var median = vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+        return { tFullHours: median, matched: names[0] };
+      }
+    };
+  }
+
+  /* -------------------------------------------------------- A2 参数解析 */
+  function resolveProfile(input, override, repo) {
+    input = input || {};
+    var warnings = [], overrides = [];
+    var brand = input.brand || "", model = input.model || "",
+        series = input.series || "", caliber = input.caliber || "";
+    /* "精工 SPB453" 这类写法：拆成 品牌 + 型号 */
+    if (!normalize(model) && /\s/.test(String(brand).trim())){
+      var parts = String(brand).trim().split(/\s+/);
+      brand = parts.shift();
+      model = parts.join(" ");
+    }
+    var windHint = input.windingType || "AUTO";
+
+    if (input.hasMainspring === false) {
+      return { disabled: true, reason: "该表无主发条（石英 / 智能表），不适用动力储备估算",
+               warnings: warnings, source: "DISABLED" };
+    }
+
+    var manual = override && validReserve(override.tFullHours) ? override : null;
+    var dbHit = null, source = null, weight = 0, matched = null, suspect = false;
+
+    var exact = repo.findModelExact(brand, model);
+    if (exact) { dbHit = exact; source = "DB_MODEL_EXACT"; weight = CONST.WEIGHT.MODEL; matched = exact.brand + " " + exact.model; }
+
+    if (!dbHit && caliber) {
+      var byCal = repo.findCaliber(brand, caliber);
+      if (byCal) { dbHit = byCal; source = "DB_MODEL_EXACT"; weight = CONST.WEIGHT.MODEL; matched = byCal.brand + " " + (byCal.caliber || byCal.model) + "（机芯）"; }
+    }
+
+    if (!dbHit) {
+      var fuzzy = repo.findModelFuzzy(brand, model);
+      if (fuzzy) {
+        dbHit = fuzzy; source = "DB_MODEL_EXACT"; weight = CONST.WEIGHT.MODEL * CONST.SUSPECT_FACTOR;
+        matched = fuzzy.brand + " " + fuzzy.model + "（相似匹配，待确认）";
+        suspect = true;
+        warnings.push("型号「" + model + "」未精确命中，按相似结果「" + fuzzy.model + "」估算，请确认");
+      }
+    }
+
+    if (!dbHit && series) {
+      var bySeries = repo.findSeriesMedian(brand, series);
+      if (bySeries) { dbHit = bySeries; source = "DB_SERIES"; weight = CONST.WEIGHT.SERIES; matched = bySeries.matched; }
+    }
+
+    if (!dbHit) {
+      var byBrand = repo.brandMedian(brand, windHint);
+      if (byBrand) { dbHit = byBrand; source = "DB_BRAND"; weight = CONST.WEIGHT.BRAND; matched = byBrand.matched + " 品牌中位数"; }
+    }
+
+    if (!dbHit) {
+      var def = CONST.CATEGORY_DEFAULT[windHint] || CONST.CATEGORY_DEFAULT.AUTO;
+      dbHit = { tFullHours: def, windingType: windHint };
+      source = "CATEGORY_DEFAULT"; weight = CONST.WEIGHT.CATEGORY; matched = "品类默认（" + windHint + "）";
+      warnings.push("未匹配到品牌型号，按品类默认 " + def + " 小时估算，建议手动填写");
+    }
+
+    /* 模型本身声明无主发条 */
+    if (dbHit && dbHit.hasMainspring === false) {
+      return { disabled: true, reason: "数据库标注该型号无主发条，已禁用动力估算", warnings: warnings, source: "DISABLED" };
+    }
+    if (!validReserve(dbHit.tFullHours)) {
+      var fb = CONST.CATEGORY_DEFAULT[windHint] || 40;
+      warnings.push("命中记录的动力储备无效（" + dbHit.tFullHours + "），回退品类默认 " + fb + " 小时");
+      dbHit = { tFullHours: fb, windingType: dbHit.windingType || windHint };
+      source = "CATEGORY_DEFAULT"; weight = CONST.WEIGHT.CATEGORY;
+    }
+
+    var finalHours = dbHit.tFullHours;
+    var finalSource = source;
+    var finalWeight = weight;
+
+    if (manual) {
+      if (Math.abs(manual.tFullHours - dbHit.tFullHours) / dbHit.tFullHours > CONST.OVERRIDE_CONFLICT) {
+        warnings.push("手动值 " + manual.tFullHours + " 小时与数据库 " + dbHit.tFullHours +
+          " 小时偏差超过 30%，按手动值估算");
+      }
+      finalHours = manual.tFullHours;
+      finalSource = manual.locked ? "MANUAL_LOCKED" : "MANUAL";
+      finalWeight = CONST.WEIGHT.MANUAL;
+      matched = "";                       /* 手动模式不再展示数据库命中项 */
+      overrides.push({ field: "tFullHours", manual: manual.tFullHours, db: dbHit.tFullHours, locked: !!manual.locked });
+
+      /* 手动值生效时，把「按默认 40 小时估算」这类降级提示改成更准确的说法 */
+      if (source === "CATEGORY_DEFAULT") {
+        warnings = warnings.filter(function (w) { return w.indexOf("按品类默认") === -1; });
+        warnings.push("未匹配到型号，已采用手动设定 " + manual.tFullHours + " 小时");
+      }
+    } else if (suspect) {
+      warnings.push("相似匹配结果的置信度已下调（×" + CONST.SUSPECT_FACTOR + "）");
+    }
+
+    return {
+      disabled: false,
+      tFullHours: { value: finalHours, source: finalSource, matched: matched, weight: finalWeight },
+      windingType: (dbHit.windingType && dbHit.windingType !== "NONE") ? dbHit.windingType : windHint,
+      hasMainspring: true,
+      kappaTail: input.kappaTail != null ? input.kappaTail : null,
+      calibrationFactor: input.calibrationFactor || 1,
+      warnings: warnings,
+      overrides: overrides,
+      suspect: suspect
+    };
+  }
+
+  /* -------------------------------------------------- A1 摘戴状态机 */
+  function createWearTracker() {
+    return {
+      state: "UNKNOWN",
+      offWristAtMs: null,
+      lastUpdateAtMs: null,
+      noContactSince: null,
+      contactSince: null,
+      tickFalseSince: null
+    };
+  }
+
+  /* opts.explicit = true：手动点击摘戴，跳过 5/2 分钟迟滞 */
+  function updateWearState(prev, sample, nowMs, opts) {
+    var s = {
+      state: prev.state, offWristAtMs: prev.offWristAtMs,
+      lastUpdateAtMs: nowMs,
+      noContactSince: prev.noContactSince, contactSince: prev.contactSince,
+      tickFalseSince: prev.tickFalseSince
+    };
+    sample = sample || {};
+    opts = opts || {};
+    var contact = !!sample.contact;
+    var accel = isNum(sample.accelRms) ? sample.accelRms : 0;
+    var ticking = sample.ticking !== false;
+
+    /* 停走判定优先 */
+    if (!ticking) {
+      if (s.tickFalseSince == null) s.tickFalseSince = nowMs;
+      if (nowMs - s.tickFalseSince > CONST.TICK_STOP_MS) {
+        if (s.state !== "STOPPED") s.offWristAtMs = s.offWristAtMs || nowMs;
+        s.state = "STOPPED";
+        return s;
+      }
+    } else {
+      s.tickFalseSince = null;
+      if (s.state === "STOPPED") {           /* 恢复走时 → 锚定 */
+        s.state = "ON_WRIST";
+        s.offWristAtMs = null;
+        return s;
+      }
+    }
+
+    if (opts.explicit) {
+      if (contact) {
+        if (s.state !== "ON_WRIST") s.offWristAtMs = null;
+        s.state = "ON_WRIST";
+      } else {
+        if (s.state !== "OFF_WRIST" && s.state !== "STOPPED") {
+          s.offWristAtMs = nowMs;
+          s.state = "OFF_WRIST";
+        }
+      }
+      return s;
+    }
+
+    s.noContactSince = (contact || accel >= 0.35) ? null : (s.noContactSince == null ? nowMs : s.noContactSince);
+    s.contactSince = contact ? (s.contactSince == null ? nowMs : s.contactSince) : null;
+
+    if (s.state !== "OFF_WRIST" && s.noContactSince != null && nowMs - s.noContactSince >= CONST.OFF_WRIST_MS) {
+      s.state = "OFF_WRIST";
+      s.offWristAtMs = s.noContactSince;
+    } else if (s.state !== "ON_WRIST" && s.contactSince != null && nowMs - s.contactSince >= CONST.ON_WRIST_MS) {
+      s.state = "ON_WRIST";
+      s.offWristAtMs = null;
+    }
+    return s;
+  }
+
+  /* --------------------------------------- A3 递推 + A4 卡尔曼校准 */
+  function createRuntimeState(opts) {
+    opts = opts || {};
+    return {
+      soc: clamp(isNum(opts.soc) ? opts.soc : 1, 0, 1),
+      variance: isNum(opts.variance) ? opts.variance : 0,
+      wearState: opts.wearState || "OFF_WRIST",
+      offWristAtMs: opts.offWristAtMs != null ? opts.offWristAtMs : null,
+      lastUpdateAtMs: opts.lastUpdateAtMs != null ? opts.lastUpdateAtMs : 0,
+      lastAnchorAtMs: opts.lastAnchorAtMs != null ? opts.lastAnchorAtMs : null,
+      wornSecondsSinceAnchor: opts.wornSecondsSinceAnchor || 0,
+      accelRms: isNum(opts.accelRms) ? opts.accelRms : 0,
+      overflow: false
+    };
+  }
+
+  function activityFactor(accelRms) {
+    if (!isNum(accelRms)) return CONST.ACTIVITY.DAILY;
+    if (accelRms < CONST.ACCEL_SEDENTARY_MAX) return CONST.ACTIVITY.SEDENTARY;
+    if (accelRms > CONST.ACCEL_SPORT_MIN) return CONST.ACTIVITY.SPORT;
+    return CONST.ACTIVITY.DAILY;
+  }
+
+  function observationR(type) {
+    if (type === "FULL_WIND") return { z: 1, r: CONST.R_FULL };
+    if (type === "STOPPED") return { z: 0, r: CONST.R_STOPPED };
+    return { z: null, r: CONST.R_WEAK };
+  }
+
+  function step(state, params, observation, nowMs) {
+    var out = {
+      soc: state.soc, variance: state.variance, wearState: state.wearState,
+      offWristAtMs: state.offWristAtMs, lastUpdateAtMs: nowMs,
+      lastAnchorAtMs: state.lastAnchorAtMs, wornSecondsSinceAnchor: state.wornSecondsSinceAnchor,
+      accelRms: state.accelRms, overflow: false
+    };
+    var lastTick = state.lastUpdateAtMs != null ? state.lastUpdateAtMs : nowMs;
+    var dtMs = nowMs - lastTick;
+    var dt = dtMs > 0 ? dtMs / 3600000 : 0;          /* 时钟回拨 → dt=0 */
+    var tFull = params.tFullHours.value;
+
+    /* A3 递推 */
+    var dSoc = 0;
+    if (state.wearState === "ON_WRIST") {
+      var gainRate = params.windingType === "MANUAL" ? 0 : CONST.K_WIND_BASE * activityFactor(state.accelRms);
+      dSoc = gainRate * dt;
+      out.wornSecondsSinceAnchor = state.wornSecondsSinceAnchor + dt * 3600;
+    } else {
+      dSoc = tFull > 0 ? -dt / tFull : 0;
+    }
+    var socPred = clamp(state.soc + dSoc, 0, 1);
+    if (socPred >= 1 && dSoc > 0) out.overflow = true;     /* 满链不累积虚高 */
+
+    /* A4 预测步 */
+    var varPred = state.variance + CONST.Q_PER_HOUR * dt;
+
+    /* A4 观测步 */
+    var soc = socPred, variance = varPred;
+    if (observation && observation.type) {
+      var obs = observationR(observation.type);
+      var z = obs.z != null ? obs.z : clamp(isNum(observation.z) ? observation.z : socPred, 0, 1);
+      var R = obs.r;
+      var K = varPred / (varPred + R);
+      soc = clamp(socPred + K * (z - socPred), 0, 1);
+      variance = (1 - K) * varPred;
+      out.lastAnchorAtMs = nowMs;
+      out.wornSecondsSinceAnchor = 0;
+    }
+
+    out.soc = soc;
+    out.variance = variance;
+    if (soc <= 0) out.wearState = "STOPPED";
+    return out;
+  }
+
+  /* ------------------------------------------------------ A5 输出映射 */
+  function kappaOf(soc, kappaTail) {
+    var k = CONST.KAPPA[0].k;
+    for (var i = 0; i < CONST.KAPPA.length; i++) {
+      if (soc >= CONST.KAPPA[i].min) { k = CONST.KAPPA[i].k; break; }
+    }
+    if (isNum(kappaTail) && Math.abs(kappaTail - k) < 0.1) return CONST.KAPPA[0].k === k ? k : kappaTail;
+    return k;
+  }
+
+  function remainingAt(s, tFull, kappa) {
+    var c = clamp(s, 0, 1);
+    return c * tFull * kappa;
+  }
+
+  function verdictOf(p50, state, confidence) {
+    if (state === "STOPPED") return "STOPPED";
+    if (confidence < CONST.CONFIDENCE_FLOOR) return "UNKNOWN";
+    if (p50 > CONST.VERDICT.AMPLE) return "AMPLE";
+    if (p50 > CONST.VERDICT.NOTICE) return "NOTICE";
+    if (p50 > CONST.VERDICT.CRITICAL) return "CRITICAL";
+    if (p50 > 0) return "IMMINENT";
+    return "STOPPED";
+  }
+
+  function buildText(p50, stopAtMs, verdict, fmt) {
+    if (verdict === "STOPPED") return "已停走，需要重新上链（约 30 圈）并对时";
+    if (verdict === "UNKNOWN") return "数据不足，无法可靠估算；请确认上链状态或重新佩戴一段时间";
+    var when = fmt ? fmt(stopAtMs) : new Date(stopAtMs).toISOString();
+    if (p50 > 48) {
+      var days = Math.round(p50 / 24 * 2) / 2;
+      return "大约还能走 " + days + " 天（" + when + " 前后），建议 48 小时内上链";
+    }
+    if (p50 > 24) return "大约还能走 " + Math.round(p50) + " 小时（" + when + " 前后），建议今天或明天上链";
+    if (p50 > 6) return "还剩约 " + Math.round(p50) + " 小时（" + when + " 前后），建议尽快上链";
+    return "仅剩约 " + Math.max(1, Math.round(p50)) + " 小时（" + when + " 前后），随时可能停走";
+  }
+
+  function estimate(state, params, opts) {
+    opts = opts || {};
+    var tFull = params.tFullHours.value;
+    var kappa = kappaOf(state.soc, params.kappaTail);
+    var sigma = Math.sqrt(Math.max(0, state.variance));
+
+    var p50 = remainingAt(state.soc, tFull, kappa);
+    var p10 = remainingAt(state.soc - CONST.Z80 * sigma, tFull, kappa);
+    var p90 = remainingAt(state.soc + CONST.Z80 * sigma, tFull, kappa);
+
+    var weight = params.tFullHours.weight;
+    var confidence = clamp(1 - sigma / 0.25, 0, 1) * weight;
+    var verdict = verdictOf(p50, state.wearState, confidence);
+
+    var stopAtMs = opts.nowMs != null ? opts.nowMs + p50 * 3600000 : null;
+    var text = buildText(p50, stopAtMs, verdict, opts.formatStop);
+
+    var warnings = (params.warnings || []).slice();
+    if (state.lastAnchorAtMs != null && opts.nowMs != null &&
+        (opts.nowMs - state.lastAnchorAtMs) / 3600000 > CONST.STALE_ANCHOR_H) {
+      warnings.push("已超过 " + CONST.STALE_ANCHOR_H + " 小时没有校准，估算区间变宽");
+    }
+    if (state.overflow) warnings.push("曾达到满链，多余上链量未累计");
+
+    return {
+      state: state.wearState,
+      remaining: { p50Hours: p50, p10Hours: p10, p90Hours: p90, p50StopAtMs: stopAtMs },
+      confidence: confidence,
+      verdict: verdict,
+      text: text,
+      params: {
+        tFullHours: {
+          value: tFull,
+          source: params.tFullHours.source,
+          matched: params.tFullHours.matched,
+          weight: weight
+        },
+        windingType: params.windingType,
+        kappa: kappa
+      },
+      overrides: (params.overrides || []).slice(),
+      assumptions: [
+        "摘下期间未佩戴、未上链",
+        "擒纵功率近似恒定，剩余能量随时间线性下降",
+        "环境温度 20–25°C"
+      ],
+      warnings: warnings
+    };
+  }
+
+  /* ---------------------------------------------------------- 主入口 */
+  function estimateOnOffWrist(ctx) {
+    ctx = ctx || {};
+    var repo = ctx.repo;
+    var params = resolveProfile(ctx.profile, ctx.override, repo);
+    if (params.disabled) {
+      var err = new Error(params.reason);
+      err.code = "FEATURE_DISABLED";
+      err.warnings = params.warnings;
+      throw err;
+    }
+    var nowMs = ctx.nowMs != null ? ctx.nowMs : 0;
+    var state = ctx.state || createRuntimeState({ soc: 1, wearState: "OFF_WRIST", lastUpdateAtMs: nowMs });
+    if (ctx.state) state = step(state, params, ctx.observation || null, nowMs);
+
+    var res = estimate(state, params, { nowMs: nowMs, formatStop: ctx.formatStop });
+    res.offWristAtMs = state.offWristAtMs;
+    res.offWristAt = state.offWristAtMs != null
+      ? (ctx.formatStop ? ctx.formatStop(state.offWristAtMs) : new Date(state.offWristAtMs).toISOString())
+      : null;
+    if (state.wearState === "ON_WRIST") {
+      res.text = "在腕上，动力由佩戴补充；摘下后开始倒计时";
+    }
+    return res;
+  }
+
+  return {
+    CONST: CONST,
+    normalize: normalize,
+    jaccard: jaccard,
+    editDistance: editDistance,
+    createRepository: createRepository,
+    resolveProfile: resolveProfile,
+    createWearTracker: createWearTracker,
+    updateWearState: updateWearState,
+    createRuntimeState: createRuntimeState,
+    step: step,
+    estimate: estimate,
+    estimateOnOffWrist: estimateOnOffWrist,
+    kappaOf: kappaOf,
+    activityFactor: activityFactor
+  };
+});
+/* ==== 内联：watch-db.json（构建注入，勿手改） ==== */
+window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动力储备参考库：tFullHours 为出厂满链续航（小时），非当前剩余。数据用于估算与匹配，实际以说明书为准。","brands":[{"brand":"Hamilton","aliases":["汉米尔顿"],"medianHours":{"AUTO":80,"MANUAL":null},"models":[{"model":"H-10","series":"Khaki Field","caliber":"H-10","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["墨菲","Murph","卡其野战"]},{"model":"H-40","series":"Khaki Field","caliber":"H-40","tFullHours":80,"windingType":"AUTO","hasMainspring":true},{"model":"H-50","series":"Khaki Navy","caliber":"H-50","tFullHours":80,"windingType":"AUTO","hasMainspring":true},{"model":"H-12","series":"Jazzmaster","caliber":"H-12","tFullHours":38,"windingType":"AUTO","hasMainspring":true},{"model":"ETA 2824-2","series":"Khaki Aviation","caliber":"ETA 2824-2","tFullHours":38,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Seiko","aliases":["精工"],"medianHours":{"AUTO":50,"MANUAL":45},"models":[{"model":"6R55","series":"Prospex","caliber":"6R55","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"aliases":["SPB453","SPB453J1"]},{"model":"6R35","series":"Prospex","caliber":"6R35","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"aliases":["SPB121"]},{"model":"4R36","series":"Seiko 5 Sports","caliber":"4R36","tFullHours":41,"windingType":"AUTO","hasMainspring":true,"aliases":["SRPD","SRPE"]},{"model":"NH35","series":"Seiko 5 Sports","caliber":"NH35","tFullHours":41,"windingType":"AUTO","hasMainspring":true},{"model":"6L35","series":"Presage","caliber":"6L35","tFullHours":45,"windingType":"AUTO","hasMainspring":true},{"model":"9S65","series":"Grand Seiko","caliber":"9S65","tFullHours":72,"windingType":"AUTO","hasMainspring":true},{"model":"7N42","series":"Quartz","caliber":"7N42","tFullHours":0,"windingType":"NONE","hasMainspring":false}]},{"brand":"Certina","aliases":["雪铁纳"],"medianHours":{"AUTO":80,"MANUAL":null},"models":[{"model":"Powermatic 80","series":"DS Action","caliber":"Powermatic 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["小海龟","DS Action Diver"]},{"model":"DS PH200M","series":"DS PH200M","caliber":"Powermatic 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["五十雪"]}]},{"brand":"Longines","aliases":["浪琴"],"medianHours":{"AUTO":64,"MANUAL":null},"models":[{"model":"L888","series":"Master Collection","caliber":"L888","tFullHours":72,"windingType":"AUTO","hasMainspring":true},{"model":"L888.5","series":"Conquest","caliber":"L888.5","tFullHours":72,"windingType":"AUTO","hasMainspring":true},{"model":"L893","series":"Spirit","caliber":"L893","tFullHours":64,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Tudor","aliases":["帝舵"],"medianHours":{"AUTO":70,"MANUAL":null},"models":[{"model":"MT5602","series":"Black Bay","caliber":"MT5602","tFullHours":70,"windingType":"AUTO","hasMainspring":true},{"model":"MT5612","series":"Pelagos","caliber":"MT5612","tFullHours":70,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Rolex","aliases":["劳力士"],"medianHours":{"AUTO":70,"MANUAL":null},"models":[{"model":"3235","series":"Datejust","caliber":"3235","tFullHours":70,"windingType":"AUTO","hasMainspring":true},{"model":"3135","series":"Submariner","caliber":"3135","tFullHours":48,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Omega","aliases":["欧米茄"],"medianHours":{"AUTO":60,"MANUAL":null},"models":[{"model":"8900","series":"Seamaster","caliber":"8900","tFullHours":60,"windingType":"AUTO","hasMainspring":true},{"model":"8800","series":"Seamaster","caliber":"8800","tFullHours":55,"windingType":"AUTO","hasMainspring":true},{"model":"3861","series":"Speedmaster","caliber":"3861","tFullHours":50,"windingType":"MANUAL","hasMainspring":true}]},{"brand":"Tissot","aliases":["天梭"],"medianHours":{"AUTO":80,"MANUAL":null},"models":[{"model":"Powermatic 80","series":"PRX","caliber":"Powermatic 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Mido","aliases":["美度"],"medianHours":{"AUTO":80,"MANUAL":null},"models":[{"model":"Caliber 80","series":"Commander","caliber":"Caliber 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Oris","aliases":["豪利时"],"medianHours":{"AUTO":41,"MANUAL":null},"models":[{"model":"733","series":"Divers Sixty-Five","caliber":"733","tFullHours":38,"windingType":"AUTO","hasMainspring":true},{"model":"400","series":"Divers Sixty-Five","caliber":"Oris 400","tFullHours":120,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Nomos","aliases":["诺莫斯"],"medianHours":{"AUTO":42,"MANUAL":43},"models":[{"model":"Alpha","series":"Tangente","caliber":"Alpha","tFullHours":43,"windingType":"MANUAL","hasMainspring":true},{"model":"DUW 3001","series":"Tangente","caliber":"DUW 3001","tFullHours":42,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Shanghai","aliases":["上海"],"medianHours":{"AUTO":null,"MANUAL":38},"models":[{"model":"7120","series":"SS7","caliber":"SS7 / ZSH","tFullHours":38,"windingType":"MANUAL","hasMainspring":true,"aliases":["统机","老上海"]}]},{"brand":"Apple","aliases":["苹果"],"medianHours":{"AUTO":null,"MANUAL":null},"models":[{"model":"Watch Series","series":"Apple Watch","caliber":null,"tFullHours":0,"windingType":"NONE","hasMainspring":false}]}],"calibers":[{"caliber":"H-10","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"brands":["Hamilton"]},{"caliber":"6R55","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"brands":["Seiko"]},{"caliber":"6R35","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"brands":["Seiko"]},{"caliber":"4R36","tFullHours":41,"windingType":"AUTO","hasMainspring":true,"brands":["Seiko"]},{"caliber":"NH35","tFullHours":41,"windingType":"AUTO","hasMainspring":true,"brands":["Seiko"]},{"caliber":"9S65","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"brands":["Seiko"]},{"caliber":"Powermatic 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"brands":["Certina","Tissot","Mido"]},{"caliber":"L888","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"brands":["Longines"]},{"caliber":"L888.5","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"brands":["Longines"]},{"caliber":"MT5602","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"brands":["Tudor"]},{"caliber":"3235","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"brands":["Rolex"]},{"caliber":"3135","tFullHours":48,"windingType":"AUTO","hasMainspring":true,"brands":["Rolex"]},{"caliber":"8900","tFullHours":60,"windingType":"AUTO","hasMainspring":true,"brands":["Omega"]},{"caliber":"3861","tFullHours":50,"windingType":"MANUAL","hasMainspring":true,"brands":["Omega"]},{"caliber":"Alpha","tFullHours":43,"windingType":"MANUAL","hasMainspring":true,"brands":["Nomos"]},{"caliber":"SS7 / ZSH","tFullHours":38,"windingType":"MANUAL","hasMainspring":true,"brands":["Shanghai"]}]};
+/*__PR_END__*/
 (function(){
   "use strict";
   /* ================================================================
@@ -2415,7 +3092,6 @@
   var ROT_KEY = "murph38.rotation.v1";
   var ROT_DEFAULT_NAME = { A: "墨菲 38", B: "备用表" };
   var ROT_NAME_MAX = 12;
-  var ROT_RESERVE_H = 80;          /* H-10 动力储备 80 小时 */
 
   var rot = null;
   try { rot = JSON.parse(localStorage.getItem(ROT_KEY) || "null"); } catch (e) { rot = null; }
@@ -2428,6 +3104,21 @@
     rot.names[w] = (typeof v === "string" && v.trim()) ? v.trim().slice(0, ROT_NAME_MAX) : ROT_DEFAULT_NAME[w];
   });
   function rotName(w){ return (rot.names && rot.names[w]) || ROT_DEFAULT_NAME[w]; }
+
+  /* 动力参数：A 默认按页面这块墨菲 38（Hamilton H-10），B 留空待匹配 */
+  if (!rot.spec || typeof rot.spec !== "object") rot.spec = {};
+  ["A", "B"].forEach(function(w){
+    var sp = rot.spec[w];
+    if (!sp || typeof sp !== "object") sp = rot.spec[w] = {};
+    if (typeof sp.brand !== "string") sp.brand = (w === "A" ? "Hamilton" : "");
+    if (typeof sp.model !== "string") sp.model = (w === "A" ? "H-10" : "");
+    if (typeof sp.manual !== "boolean") sp.manual = false;
+    if (typeof sp.prorated !== "boolean") sp.prorated = false;
+    if (sp.manualReserveH != null && (!isFinite(sp.manualReserveH) || sp.manualReserveH <= 0)) sp.manualReserveH = null;
+  });
+
+  /* 运行时估算状态（SOC / 方差 / 佩戴状态） */
+  if (!rot.rt || typeof rot.rt !== "object") rot.rt = {};
 
   /* 数据自检：修掉未来时间戳、负区间、异常字段 */
   (function rotSanitize(){
@@ -2499,13 +3190,30 @@
     return null;
   }
 
+
+  /* 摘戴切换时结算 SOC：先按旧状态推进到当前时刻，再切换 */
+  function rotSettle(w, now, nextState){
+    try{
+      var params = PR.resolveProfile(rotProfileOf(w), rotOverrideOf(w), WATCH_REPO);
+      if (params.disabled) return;
+      var rt = rotRuntimeOf(w, now, params.tFullHours.value);
+      var st = PR.step(PR.createRuntimeState(rt), params, null, now);
+      st.wearState = nextState;
+      if (nextState === "OFF_WRIST") st.offWristAtMs = now;
+      else st.offWristAtMs = null;
+      rotPersistRuntime(w, st);
+    }catch(e){}
+  }
+
   function rotWear(w){
     var now = trueNow();
     if (rot.current === w){ rotSay("「" + rotName(w) + "」已在佩戴中，未重复记录"); return; }
     var last = rot.seg[rot.seg.length - 1];
     if (rot.current && last && last.to == null) last.to = Math.max(now, last.from);
+    if (rot.current && rot.current !== w) rotSettle(rot.current, now, "OFF_WRIST");
     rot.seg.push({ w: w, from: now, to: null });
     rot.current = w; rot.since = now;
+    rotSettle(w, now, "ON_WRIST");
     rotSave(); rotRender();
     rotSay("已切换到「" + rotName(w) + "」，开始计时");
   }
@@ -2516,6 +3224,7 @@
     var last = rot.seg[rot.seg.length - 1];
     if (last && last.to == null) last.to = Math.max(now, last.from);
     var w = rot.current;
+    rotSettle(w, now, "OFF_WRIST");
     rot.current = null; rot.since = null;
     rotSave(); rotRender();
     rotSay("「" + rotName(w) + "」的摘下时间已记录");
@@ -2537,13 +3246,15 @@
     }
     clearTimeout(rotArmTimer);
     rotArm = 0; btn.textContent = "清空记录"; btn.classList.remove("danger");
-    rot = { v: 1, current: null, since: null, seg: [] };
+    rot = { v: 1, current: null, since: null, seg: [], rt: {},
+            names: rot.names, spec: rot.spec };   /* 表名与动力参数不随记录清空 */
     rotSave(); rotRender();
-    rotSay("记录已清空");
+    rotSay("记录已清空（表名与动力参数保留）");
   }
 
   function rotRender(){
     var now = trueNow();
+    if (!rot.spec) rot.spec = {};
 
     ["A", "B"].forEach(function(w){
       var card = document.querySelector('.rot-card[data-w="' + w + '"]');
@@ -2566,28 +3277,68 @@
       if (nameEl && !rotEditing) nameEl.textContent = rotName(w);
       if (btn) btn.textContent = on ? "正在佩戴" : ("戴上 · " + rotName(w));
 
-      if (on){
+      var j = rotJudge(w, now);
+      rotMountSpec(w);
+      var specEl = card.querySelector("[data-spec]");
+      var judgeEl = card.querySelector("[data-judge]");
+
+      var SRC_LABEL = { MANUAL_LOCKED: ["手动锁定", "manual"], MANUAL: ["手动", "manual"],
+                        DB_MODEL_EXACT: ["自动", "auto"], DB_SERIES: ["系列", "auto"],
+                        DB_BRAND: ["品牌", "auto"], CATEGORY_DEFAULT: ["兜底", "fallback"],
+                        DISABLED: ["不适用", "fallback"] };
+      var hitLabel = SRC_LABEL[j.spec.source] || ["自动", "auto"];
+
+      if (specEl){
+        var specTxt;
+        if (j.disabled){
+          specTxt = j.spec.matched || "无主发条，不适用动力估算";
+        } else {
+          specTxt = (j.spec.matched ? j.spec.matched + " · " : "") + j.spec.value + " 小时";
+        }
+        specEl.innerHTML = '<span class="src ' + hitLabel[1] + '">' + hitLabel[0] + '</span> ' + specTxt;
+      }
+
+      if (judgeEl){
+        judgeEl.setAttribute("data-level", j.level);
+        card.querySelector("[data-runout]").textContent =
+          (j.disabled || j.remainingH == null) ? "—" : (j.runOutAt ? rotDate(j.runOutAt) : "—");
+        card.querySelector("[data-range]").textContent =
+          (j.disabled || j.remainingH == null) ? "—"
+            : (Math.max(0, j.p10).toFixed(0) + "–" + Math.max(0, j.p90).toFixed(0) + " 小时");
+        card.querySelector("[data-level-text]").textContent = j.levelText;
+        card.querySelector("[data-conf]").textContent =
+          (j.confidence == null) ? "—" : ("置信度 " + Math.round(j.confidence * 100) + "%");
+        card.querySelector("[data-advice]").textContent = j.advice;
+        var warnEl = card.querySelector("[data-warn]");
+        if (warnEl){
+          warnEl.textContent = (j.warnings && j.warnings.length) ? "⚠ " + j.warnings[0] : "";
+          warnEl.hidden = !(j.warnings && j.warnings.length);
+        }
+      }
+
+      if (j.state === "ON_WRIST" || j.level === "worn"){
         stateEl.textContent = "佩戴中";
         restEl.textContent = "佩戴中";
         bar.style.width = "0%";
-        hint.textContent = "手表在腕上，动力靠手腕补充";
+        hint.textContent = "在腕上，动力由佩戴补充";
         card.classList.remove("warn", "dead");
-      } else if (lastOff != null){
-        var rest = Math.max(0, now - lastOff);
-        var restH = rest / 3600000;
-        var leftH = ROT_RESERVE_H - restH;
-        stateEl.textContent = leftH <= 0 ? "已停走" : "静置中";
-        restEl.textContent = rotDur(rest);
-        bar.style.width = Math.min(100, restH / ROT_RESERVE_H * 100).toFixed(1) + "%";
-        if (leftH <= 0){
-          hint.textContent = "静置已超 " + ROT_RESERVE_H + " 小时，大概率停走，需要重新上链并对时";
-        } else if (leftH <= 8){
-          hint.textContent = "只剩约 " + Math.ceil(leftH) + " 小时动力，建议今天上链";
-        } else {
-          hint.textContent = "理论剩余约 " + Math.floor(leftH) + " 小时动力";
-        }
-        card.classList.toggle("warn", leftH <= 8 && leftH > 0);
-        card.classList.toggle("dead", leftH <= 0);
+      } else if (j.disabled){
+        stateEl.textContent = "不适用";
+        restEl.textContent = "—";
+        bar.style.width = "0%";
+        hint.textContent = j.reason || "该表无主发条";
+        card.classList.remove("warn", "dead");
+      } else if (j.remainingH != null){
+        stateEl.textContent = j.level === "dead" ? "已停走" : "静置中";
+        var offAt = (j.result && j.result.offWristAtMs != null) ? j.result.offWristAtMs : null;
+        restEl.textContent = offAt ? rotDur(Math.max(0, now - offAt)) : "—";
+        var usedPct = Math.min(100, Math.max(0, (1 - j.remainingH / j.spec.value) * 100));
+        bar.style.width = usedPct.toFixed(1) + "%";
+        hint.textContent = j.remainingH > 0
+          ? ("已消耗约 " + Math.round(usedPct) + "% · 剩 " + Math.floor(j.remainingH) + " 小时")
+          : "动力已耗尽";
+        card.classList.toggle("warn", j.level === "soon" || j.level === "urgent" || j.level === "unknown");
+        card.classList.toggle("dead", j.level === "dead");
       } else {
         stateEl.textContent = "未佩戴";
         restEl.textContent = "—";
@@ -2614,6 +3365,274 @@
       }).join("") : '<li class="empty">暂无记录</li>';
     }
   }
+
+
+  /* ================================================================
+     动力储备参数解析 Power reserve resolution
+     优先级：手动设定 > 品牌型号自动匹配 > 默认兜底 80h
+     ================================================================ */
+  /* ----------------------------------------------------------------
+     动力储备：接入 PowerReserve 模块（A1–A5）
+     参数来源：手动覆盖 > 品牌型号/机芯匹配 > 系列 > 品牌中位数 > 品类默认
+     ---------------------------------------------------------------- */
+  var PR = window.PowerReserve;
+  var WATCH_REPO = PR.createRepository(window.WATCH_DB_JSON || { brands: [], calibers: [] });
+
+  function rotSpecOf(w){ return (rot.spec && rot.spec[w]) || {}; }
+
+  function rotProfileOf(w){
+    var sp = rotSpecOf(w);
+    return { brand: sp.brand || "", model: sp.model || "",
+             series: sp.series || "", caliber: sp.caliber || "" };
+  }
+
+  function rotOverrideOf(w){
+    var sp = rotSpecOf(w);
+    return (sp.manual && isFinite(sp.manualReserveH) && sp.manualReserveH > 0)
+      ? { tFullHours: sp.manualReserveH, locked: false } : null;
+  }
+
+  /* 运行时状态：soc / variance / 佩戴状态，持久化在 rot.rt[w] */
+  function rotRuntimeOf(w, now, reserveH){
+    if (!rot.rt) rot.rt = {};
+    var rt = rot.rt[w];
+    if (!rt || !isFinite(rt.soc)){
+      /* 首次估算：按历史区间反推 SOC，避免「静置 58 小时却仍显示满链」 */
+      var wornNow = rot.current === w;
+      var offAt = rotLastOf(w, "to");
+      var soc0 = 1;
+      if (!wornNow && offAt != null && isFinite(reserveH) && reserveH > 0){
+        soc0 = Math.max(0, Math.min(1, 1 - (now - offAt) / (reserveH * 3600e3)));
+      }
+      rt = rot.rt[w] = { soc: soc0, variance: 1e-4,
+        wearState: wornNow ? "ON_WRIST" : "OFF_WRIST",
+        offWristAtMs: wornNow ? null : offAt,
+        lastUpdateAtMs: now, lastAnchorAtMs: now };
+    }
+    return rt;
+  }
+
+  function rotPersistRuntime(w, st){
+    if (!rot.rt) rot.rt = {};
+    rot.rt[w] = { soc: st.soc, variance: st.variance, wearState: st.wearState,
+                  offWristAtMs: st.offWristAtMs, lastUpdateAtMs: st.lastUpdateAtMs,
+                  lastAnchorAtMs: st.lastAnchorAtMs };
+  }
+
+  /* 统一判定：输出契约字段 + 界面用的等级/文案 */
+  var VERDICT_TEXT = { AMPLE: "充足", NOTICE: "注意", CRITICAL: "紧急",
+                       IMMINENT: "即将停走", STOPPED: "已停走", UNKNOWN: "数据不足" };
+  var VERDICT_LEVEL = { AMPLE: "ample", NOTICE: "soon", CRITICAL: "urgent",
+                        IMMINENT: "urgent", STOPPED: "dead", UNKNOWN: "unknown" };
+
+  function rotJudge(w, now){
+    var profile = rotProfileOf(w);
+    var override = rotOverrideOf(w);
+    var raw, params;
+    try {
+      params = PR.resolveProfile(profile, override, WATCH_REPO);
+    } catch (e) {
+      return { disabled: true, reason: e.message, level: "unknown", levelText: "不适用",
+               advice: e.message, spec: { source: "DISABLED", tFullHours: 0 }, result: null };
+    }
+    if (params.disabled){
+      return { disabled: true, reason: params.reason, level: "unknown", levelText: "不适用",
+               advice: params.reason, spec: { source: "DISABLED", tFullHours: 0, matched: "" }, result: null };
+    }
+
+    var rt = rotRuntimeOf(w, now, params.tFullHours.value);
+    var st;
+    try {
+      st = PR.step(PR.createRuntimeState(rt), params, null, now);
+    } catch (e) {
+      st = PR.createRuntimeState(rt);
+    }
+    var res;
+    try {
+      res = PR.estimate(st, params, { nowMs: now, formatStop: rotDate });
+    } catch (e) {
+      res = null;
+    }
+
+    /* 没有佩戴记录 → 不做预测 */
+    var hasRecord = (rot.current === w) || (rotLastOf(w, "to") != null);
+    if (!hasRecord){
+      return { disabled: false, result: null, spec: params.tFullHours,
+               level: "unknown", levelText: "未记录", remainingH: null, runOutAt: null,
+               p10: null, p90: null, confidence: null, warnings: params.warnings || [],
+               advice: "先在下方点「戴上」记录一次佩戴，摘下后才开始估算", state: st.wearState };
+    }
+    /* 佩戴中 → 不计倒计时 */
+    if (st.wearState === "ON_WRIST"){
+      return { disabled: false, result: res, spec: params.tFullHours,
+               level: "worn", levelText: "佩戴中", remainingH: null, runOutAt: null,
+               p10: null, p90: null, confidence: res.confidence, warnings: res.warnings || [],
+               advice: "在腕上，动力由佩戴补充；摘下后开始倒计时", state: st.wearState };
+    }
+
+    if (!res){
+      return { disabled: true, reason: "估算失败", level: "unknown", levelText: "数据不足",
+               advice: "估算失败，请检查参数", spec: params.tFullHours, result: null };
+    }
+
+    res.state = st.wearState;
+    res.offWristAtMs = st.offWristAtMs;
+
+    return {
+      disabled: false,
+      result: res,
+      spec: params.tFullHours,
+      level: VERDICT_LEVEL[res.verdict] || "unknown",
+      levelText: VERDICT_TEXT[res.verdict] || res.verdict,
+      remainingH: res.remaining.p50Hours,
+      runOutAt: res.remaining.p50StopAtMs,
+      advice: res.text,
+      p10: res.remaining.p10Hours,
+      p90: res.remaining.p90Hours,
+      confidence: res.confidence,
+      warnings: res.warnings || [],
+      state: st.wearState
+    };
+  }
+
+  /* ---- 参数面板与判定区（按卡片动态挂载） ---- */
+  function rotMountSpec(w){
+    var card = document.querySelector('.rot-card[data-w="' + w + '"]');
+    if (!card || card.querySelector('.rot-spec')) return;
+    var holder = document.createElement("div");
+    holder.className = "rot-power";
+    holder.innerHTML =
+      '<div class="rot-spec"><span data-spec>—</span>' +
+        '<button type="button" class="rot-spec-btn" data-open="' + w + '">参数</button></div>' +
+      '<div class="rot-judge" data-judge data-level="unknown">' +
+        '<div class="rot-jrow"><span>预计停走</span><b data-runout>—</b></div>' +
+        '<div class="rot-jrow"><span>可能区间</span><b data-range>—</b></div>' +
+        '<div class="rot-jrow"><span>判定</span><b data-level-text>—</b><em data-conf></em></div>' +
+        '<p data-advice>—</p>' +
+        '<p class="rot-warn" data-warn hidden></p>' +
+      '</div>' +
+      '<form class="rot-form" data-form="' + w + '" hidden novalidate>' +
+        '<label><span>品牌</span><input type="text" name="brand" placeholder="如 Hamilton / 精工"></label>' +
+        '<label><span>型号</span><input type="text" name="model" placeholder="如 Murph 38 / SPB453J1"></label>' +
+        '<label><span>系列</span><input type="text" name="series" placeholder="可选，如 Prospex"></label>' +
+        '<label><span>机芯</span><input type="text" name="caliber" placeholder="可选，如 H-10 / 6R55"></label>' +
+        '<label><span>动力储备</span><input type="number" name="reserve" min="1" max="1000" step="0.5" placeholder="小时"><i>小时</i></label>' +
+        '<div class="err" data-err hidden></div>' +
+        '<div class="acts">' +
+          '<button type="submit">保存</button>' +
+          '<button type="button" data-auto="' + w + '">恢复自动</button>' +
+          '<button type="button" data-cancel="' + w + '">取消</button>' +
+        '</div>' +
+      '</form>';
+    var btn = card.querySelector(".rot-btn");
+    card.insertBefore(holder, btn);
+  }
+
+  function rotFillForm(w){
+    var card = document.querySelector('.rot-card[data-w="' + w + '"]');
+    var form = card && card.querySelector('.rot-form');
+    if (!form) return;
+    var sp = rotSpecOf(w);
+    form.brand.value = sp.brand || "";
+    form.model.value = sp.model || "";
+    if (form.series) form.series.value = sp.series || "";
+    if (form.caliber) form.caliber.value = sp.caliber || "";
+
+    var p = PR.resolveProfile(rotProfileOf(w), null, WATCH_REPO);
+    var autoVal = p.disabled ? "" : String(p.tFullHours.value);
+    form.reserve.value = (sp.manual && isFinite(sp.manualReserveH))
+      ? sp.manualReserveH
+      : (p.disabled ? "" : p.tFullHours.value);
+    form.reserve.dataset.dirty = "0";
+    form.reserve.dataset.auto = autoVal;
+    if (p.disabled) form.reserve.dataset.auto = "";
+    var err = form.querySelector("[data-err]");
+    if (err) err.hidden = true;
+  }
+
+  /* 品牌/型号/系列/机芯改动 → 实时按数据库重算自动值 */
+  function rotBindFormLive(){
+    document.querySelectorAll(".rot-form").forEach(function(form){
+      var fields = ["brand", "model", "series", "caliber"].map(function(n){ return form.querySelector('[name="' + n + '"]'); });
+      var reserve = form.querySelector('input[name="reserve"]');
+      if (!reserve) return;
+      function refresh(){
+        var p = PR.resolveProfile({
+          brand: form.brand.value, model: form.model.value,
+          series: form.series ? form.series.value : "",
+          caliber: form.caliber ? form.caliber.value : ""
+        }, null, WATCH_REPO);
+        var v = p.disabled ? "" : String(p.tFullHours.value);
+        reserve.dataset.auto = v;
+        if (reserve.dataset.dirty !== "1") reserve.value = v;
+      }
+      fields.forEach(function(el){ if (el) el.addEventListener("input", refresh); });
+      reserve.addEventListener("input", function(){ reserve.dataset.dirty = "1"; });
+    });
+  }
+
+  function rotSaveForm(w, form){
+    var brand = form.brand.value.trim();
+    var model = form.model.value.trim();
+    var series = form.series ? form.series.value.trim() : "";
+    var caliber = form.caliber ? form.caliber.value.trim() : "";
+    var raw = form.reserve.value.trim();
+    var num = raw === "" ? NaN : parseFloat(raw);
+    var err = form.querySelector("[data-err]");
+
+    var auto = PR.resolveProfile({ brand: brand, model: model, series: series, caliber: caliber }, null, WATCH_REPO);
+    if (auto.disabled){
+      err.textContent = auto.reason || "该型号无主发条，无法估算动力"; err.hidden = false; return;
+    }
+    if (raw !== "" && (!isFinite(num) || num <= 0 || num > 1000)){
+      err.textContent = "动力储备需为 1–1000 之间的数字"; err.hidden = false; return;
+    }
+    if (raw === "" && auto.tFullHours.source === "CATEGORY_DEFAULT"){
+      err.textContent = "没有匹配到型号，请手动填写动力储备（小时）"; err.hidden = false; return;
+    }
+
+    if (!rot.spec) rot.spec = {};
+    if (!rot.spec[w]) rot.spec[w] = {};
+    var sp = rot.spec[w];
+    sp.brand = brand; sp.model = model; sp.series = series; sp.caliber = caliber;
+
+    var dirty = form.reserve.dataset.dirty === "1";
+    var autoVal = auto.tFullHours.value;
+
+    if (!dirty || Math.abs(num - autoVal) < 0.01){
+      sp.manual = false; sp.manualReserveH = null;
+      rotSay("已按 " + (auto.tFullHours.matched || "数据库") + " 匹配：" + autoVal + " 小时");
+    } else {
+      sp.manual = true; sp.manualReserveH = num;
+      rotSay("已手动设定动力储备：" + num + " 小时（优先于自动匹配）");
+    }
+
+    /* 参数变更 → 按新的满链时长重算 SOC（物理佩戴状态不变） */
+    var value = sp.manual ? sp.manualReserveH : autoVal;
+    var nowTs = trueNow();
+    if (!rot.rt) rot.rt = {};
+    var prevRt = rot.rt[w] || { soc: 1, variance: 0 };
+    var offAt = rotLastOf(w, "to");
+    var soc = isFinite(prevRt.soc) ? prevRt.soc : 1;
+    if (rot.current !== w && offAt != null && isFinite(value) && value > 0){
+      soc = Math.max(0, Math.min(1, 1 - (nowTs - offAt) / (value * 3600e3)));
+    }
+    rot.rt[w] = { soc: soc, variance: 1e-4,
+      wearState: rot.current === w ? "ON_WRIST" : "OFF_WRIST",
+      offWristAtMs: rot.current === w ? null : offAt,
+      lastUpdateAtMs: nowTs, lastAnchorAtMs: nowTs };
+
+    rotSave(); rotOpenForm(w, false); rotRender();
+  }
+
+  function rotOpenForm(w, open){
+    var card = document.querySelector('.rot-card[data-w="' + w + '"]');
+    var form = card && card.querySelector('.rot-form');
+    if (!form) return;
+    if (open){ rotFillForm(w); form.hidden = false; form.brand.focus(); }
+    else form.hidden = true;
+  }
+
 
   /* ---- 表名可编辑 ---- */
   var rotEditing = false;
@@ -2658,6 +3677,26 @@
     rotRoot.addEventListener("click", function(e){
       var target = e.target;
       if (!target || !target.closest) return;
+      var openBtn = target.closest("[data-open]");
+      if (openBtn){ rotOpenForm(openBtn.getAttribute("data-open"), true); return; }
+      var cancelBtn = target.closest("[data-cancel]");
+      if (cancelBtn){ rotOpenForm(cancelBtn.getAttribute("data-cancel"), false); return; }
+      var autoBtn = target.closest("[data-auto]");
+      if (autoBtn){
+        var wAuto = autoBtn.getAttribute("data-auto");
+        if (!rot.spec) rot.spec = {};
+        var spAuto = rot.spec[wAuto] || (rot.spec[wAuto] = {});
+        spAuto.manual = false; spAuto.manualReserveH = null;
+        var pAuto = PR.resolveProfile(rotProfileOf(wAuto), null, WATCH_REPO);
+        if (!rot.rt) rot.rt = {};
+        rot.rt[wAuto] = { soc: 1, variance: 0,
+          wearState: rot.current === wAuto ? "ON_WRIST" : "OFF_WRIST",
+          offWristAtMs: null, lastUpdateAtMs: trueNow(), lastAnchorAtMs: trueNow() };
+        rotSave(); rotFillForm(wAuto); rotRender();
+        rotSay(pAuto.disabled ? ("该型号不适用动力估算：" + pAuto.reason)
+                              : ("已恢复自动匹配：" + pAuto.tFullHours.value + " 小时（" + pAuto.tFullHours.source + "）"));
+        return;
+      }
       var nameEl = target.closest("[data-name]");
       if (nameEl && !rotEditing){ rotStartEdit(nameEl.getAttribute("data-name"), nameEl); return; }
       var wearBtn = target.closest("[data-wear]");
@@ -2665,7 +3704,15 @@
       if (target.closest("#rotOff")){ rotOff(); return; }
       if (target.closest("#rotClear")){ rotClear(); return; }
     });
+    rotRoot.addEventListener("submit", function(e){
+      var form = e.target && e.target.closest && e.target.closest(".rot-form");
+      if (!form) return;
+      e.preventDefault();
+      rotSaveForm(form.getAttribute("data-form"), form);
+    });
+
     rotRender();
+    rotBindFormLive();
     setInterval(rotRender, 1000);
   }
 

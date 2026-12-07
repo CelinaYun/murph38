@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07",
+  "note": "动力储备参考库：tFullHours 为出厂满链续航（小时），非当前剩余。数据用于估算与匹配，实际以说明书为准。",
+  "brands": [
+    {
+      "brand": "Hamilton",
+      "aliases": ["汉米尔顿"],
+      "medianHours": { "AUTO": 80, "MANUAL": null },
+      "models": [
+        { "model": "H-10", "series": "Khaki Field", "caliber": "H-10", "tFullHours": 80, "windingType": "AUTO", "hasMainspring": true, "aliases": ["墨菲", "Murph", "卡其野战"] },
+        { "model": "H-40", "series": "Khaki Field", "caliber": "H-40", "tFullHours": 80, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "H-50", "series": "Khaki Navy", "caliber": "H-50", "tFullHours": 80, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "H-12", "series": "Jazzmaster", "caliber": "H-12", "tFullHours": 38, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "ETA 2824-2", "series": "Khaki Aviation", "caliber": "ETA 2824-2", "tFullHours": 38, "windingType": "AUTO", "hasMainspring": true }
+      ]
+    },
+    {
+      "brand": "Seiko",
+      "aliases": ["精工"],
+      "medianHours": { "AUTO": 50, "MANUAL": 45 },
+      "models": [
+        { "model": "6R55", "series": "Prospex", "caliber": "6R55", "tFullHours": 72, "windingType": "AUTO", "hasMainspring": true, "aliases": ["SPB453", "SPB453J1"] },
+        { "model": "6R35", "series": "Prospex", "caliber": "6R35", "tFullHours": 70, "windingType": "AUTO", "hasMainspring": true, "aliases": ["SPB121"] },
+        { "model": "4R36", "series": "Seiko 5 Sports", "caliber": "4R36", "tFullHours": 41, "windingType": "AUTO", "hasMainspring": true, "aliases": ["SRPD", "SRPE"] },
+        { "model": "NH35", "series": "Seiko 5 Sports", "caliber": "NH35", "tFullHours": 41, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "6L35", "series": "Presage", "caliber": "6L35", "tFullHours": 45, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "9S65", "series": "Grand Seiko", "caliber": "9S65", "tFullHours": 72, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "7N42", "series": "Quartz", "caliber": "7N42", "tFullHours": 0, "windingType": "NONE", "hasMainspring": false }
+      ]
+    },
+    {
+      "brand": "Certina",
+      "aliases": ["雪铁纳"],
+      "medianHours": { "AUTO": 80, "MANUAL": null },
+      "models": [
+        { "model": "Powermatic 80", "series": "DS Action", "caliber": "Powermatic 80", "tFullHours": 80, "windingType": "AUTO", "hasMainspring": true, "aliases": ["小海龟", "DS Action Diver"] },
+        { "model": "DS PH200M", "series": "DS PH200M", "caliber": "Powermatic 80", "tFullHours": 80, "windingType": "AUTO", "hasMainspring": true, "aliases": ["五十雪"] }
+      ]
+    },
+    {
+      "brand": "Longines",
+      "aliases": ["浪琴"],
+      "medianHours": { "AUTO": 64, "MANUAL": null },
+      "models": [
+        { "model": "L888", "series": "Master Collection", "caliber": "L888", "tFullHours": 72, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "L888.5", "series": "Conquest", "caliber": "L888.5", "tFullHours": 72, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "L893", "series": "Spirit", "caliber": "L893", "tFullHours": 64, "windingType": "AUTO", "hasMainspring": true }
+      ]
+    },
+    {
+      "brand": "Tudor",
+      "aliases": ["帝舵"],
+      "medianHours": { "AUTO": 70, "MANUAL": null },
+      "models": [
+        { "model": "MT5602", "series": "Black Bay", "caliber": "MT5602", "tFullHours": 70, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "MT5612", "series": "Pelagos", "caliber": "MT5612", "tFullHours": 70, "windingType": "AUTO", "hasMainspring": true }
+      ]
+    },
+    {
+      "brand": "Rolex",
+      "aliases": ["劳力士"],
+      "medianHours": { "AUTO": 70, "MANUAL": null },
+      "models": [
+        { "model": "3235", "series": "Datejust", "caliber": "3235", "tFullHours": 70, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "3135", "series": "Submariner", "caliber": "3135", "tFullHours": 48, "windingType": "AUTO", "hasMainspring": true }
+      ]
+    },
+    {
+      "brand": "Omega",
+      "aliases": ["欧米茄"],
+      "medianHours": { "AUTO": 60, "MANUAL": null },
+      "models": [
+        { "model": "8900", "series": "Seamaster", "caliber": "8900", "tFullHours": 60, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "8800", "series": "Seamaster", "caliber": "8800", "tFullHours": 55, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "3861", "series": "Speedmaster", "caliber": "3861", "tFullHours": 50, "windingType": "MANUAL", "hasMainspring": true }
+      ]
+    },
+    {
+      "brand": "Tissot",
+      "aliases": ["天梭"],
+      "medianHours": { "AUTO": 80, "MANUAL": null },
+      "models": [
+        { "model": "Powermatic 80", "series": "PRX", "caliber": "Powermatic 80", "tFullHours": 80, "windingType": "AUTO", "hasMainspring": true }
+      ]
+    },
+    {
+      "brand": "Mido",
+      "aliases": ["美度"],
+      "medianHours": { "AUTO": 80, "MANUAL": null },
+      "models": [
+        { "model": "Caliber 80", "series": "Commander", "caliber": "Caliber 80", "tFullHours": 80, "windingType": "AUTO", "hasMainspring": true }
+      ]
+    },
+    {
+      "brand": "Oris",
+      "aliases": ["豪利时"],
+      "medianHours": { "AUTO": 41, "MANUAL": null },
+      "models": [
+        { "model": "733", "series": "Divers Sixty-Five", "caliber": "733", "tFullHours": 38, "windingType": "AUTO", "hasMainspring": true },
+        { "model": "400", "series": "Divers Sixty-Five", "caliber": "Oris 400", "tFullHours": 120, "windingType": "AUTO", "hasMainspring": true }
+      ]
+    },
+    {
+      "brand": "Nomos",
+      "aliases": ["诺莫斯"],
+      "medianHours": { "AUTO": 42, "MANUAL": 43 },
+      "models": [
+        { "model": "Alpha", "series": "Tangente", "caliber": "Alpha", "tFullHours": 43, "windingType": "MANUAL", "hasMainspring": true },
+        { "model": "DUW 3001", "series": "Tangente", "caliber": "DUW 3001", "tFullHours": 42, "windingType": "AUTO", "hasMainspring": true }
+      ]
+    },
+    {
+      "brand": "Shanghai",
+      "aliases": ["上海"],
+      "medianHours": { "AUTO": null, "MANUAL": 38 },
+      "models": [
+        { "model": "7120", "series": "SS7", "caliber": "SS7 / ZSH", "tFullHours": 38, "windingType": "MANUAL", "hasMainspring": true, "aliases": ["统机", "老上海"] }
+      ]
+    },
+    {
+      "brand": "Apple",
+      "aliases": ["苹果"],
+      "medianHours": { "AUTO": null, "MANUAL": null },
+      "models": [
+        { "model": "Watch Series", "series": "Apple Watch", "caliber": null, "tFullHours": 0, "windingType": "NONE", "hasMainspring": false }
+      ]
+    }
+  ],
+  "calibers": [
+    { "caliber": "H-10", "tFullHours": 80, "windingType": "AUTO", "hasMainspring": true, "brands": ["Hamilton"] },
+    { "caliber": "6R55", "tFullHours": 72, "windingType": "AUTO", "hasMainspring": true, "brands": ["Seiko"] },
+    { "caliber": "6R35", "tFullHours": 70, "windingType": "AUTO", "hasMainspring": true, "brands": ["Seiko"] },
+    { "caliber": "4R36", "tFullHours": 41, "windingType": "AUTO", "hasMainspring": true, "brands": ["Seiko"] },
+    { "caliber": "NH35", "tFullHours": 41, "windingType": "AUTO", "hasMainspring": true, "brands": ["Seiko"] },
+    { "caliber": "9S65", "tFullHours": 72, "windingType": "AUTO", "hasMainspring": true, "brands": ["Seiko"] },
+    { "caliber": "Powermatic 80", "tFullHours": 80, "windingType": "AUTO", "hasMainspring": true, "brands": ["Certina", "Tissot", "Mido"] },
+    { "caliber": "L888", "tFullHours": 72, "windingType": "AUTO", "hasMainspring": true, "brands": ["Longines"] },
+    { "caliber": "L888.5", "tFullHours": 72, "windingType": "AUTO", "hasMainspring": true, "brands": ["Longines"] },
+    { "caliber": "MT5602", "tFullHours": 70, "windingType": "AUTO", "hasMainspring": true, "brands": ["Tudor"] },
+    { "caliber": "3235", "tFullHours": 70, "windingType": "AUTO", "hasMainspring": true, "brands": ["Rolex"] },
+    { "caliber": "3135", "tFullHours": 48, "windingType": "AUTO", "hasMainspring": true, "brands": ["Rolex"] },
+    { "caliber": "8900", "tFullHours": 60, "windingType": "AUTO", "hasMainspring": true, "brands": ["Omega"] },
+    { "caliber": "3861", "tFullHours": 50, "windingType": "MANUAL", "hasMainspring": true, "brands": ["Omega"] },
+    { "caliber": "Alpha", "tFullHours": 43, "windingType": "MANUAL", "hasMainspring": true, "brands": ["Nomos"] },
+    { "caliber": "SS7 / ZSH", "tFullHours": 38, "windingType": "MANUAL", "hasMainspring": true, "brands": ["Shanghai"] }
+  ]
+}
