@@ -78,17 +78,32 @@ function paramsOf(p, override) {
   approx("4b. 手动表佩戴 10h → soc 不变", s2.soc, 0.4, 1e-9);
 }
 
-/* ---------- 5. 自动表久坐 / 日常 ---------- */
+/* ---------- 5. 自动表充能：按「续航小时/佩戴小时」 ---------- */
 {
-  const params = paramsOf(profile("Seiko", "6R55"));
-  const st = PR.createRuntimeState({ soc: 0.5, wearState: "ON_WRIST", lastUpdateAtMs: 0, accelRms: 0.2 });
-  const s2 = PR.step(st, params, null, 8 * H);
-  approx("5a. 久坐 8h → +0.24 SOC", s2.soc - 0.5, 0.24, 1e-6);
+  /* 80h 机芯（H-10） */
+  const p80 = paramsOf(profile("Hamilton", "H-10"));
 
+  /* 5a 久坐：1.5 续航小时/佩戴小时 → 8h 佩戴 = 12h 续航 = +0.15 SOC */
+  const st = PR.createRuntimeState({ soc: 0.5, wearState: "ON_WRIST", lastUpdateAtMs: 0, accelRms: 0.2 });
+  const s2 = PR.step(st, p80, null, 8 * H);
+  approx("5a. 久坐 8h → +0.15 SOC", s2.soc - 0.5, 0.15, 1e-6);
+
+  /* 5b 日常：2.5 续航小时/佩戴小时 → 10h 佩戴 = 25h 续航 */
   const st2 = PR.createRuntimeState({ soc: 0, wearState: "ON_WRIST", lastUpdateAtMs: 0, accelRms: 1.0 });
-  const s3 = PR.step(st2, params, null, 10 * H);
-  approx("5b. 日常 10h → soc 逼近 1", s3.soc, 1, 1e-9);
-  eq("5c. 满链后标记 overflow", s3.overflow, true);
+  const s3 = PR.step(st2, p80, null, 10 * H);
+  approx("5b. 日常 10h → 25h 续航（soc 0.3125）", s3.soc, 0.3125, 1e-6);
+  approx("5b-2. 折算续航小时落在 18–36h", s3.soc * 80, 25, 7);
+
+  /* 5c 连续佩戴 32h → 满链（25h/10h ≈ 0.3125 SOC/h） */
+  const s4 = PR.step(st2, p80, null, 32 * H);
+  approx("5c. 日常佩戴 32h → 满链", s4.soc, 1, 1e-9);
+  eq("5d. 满链后标记 overflow", s4.overflow, true);
+
+  /* 5e 容量无关性：40h 机芯（4R36）戴 10h 也应得到 25h 续航，而不是同样的 SOC 比例 */
+  const p40 = paramsOf(profile("Seiko", "4R36"));
+  const s5 = PR.step(PR.createRuntimeState({ soc: 0, wearState: "ON_WRIST", lastUpdateAtMs: 0, accelRms: 1.0 }), p40, null, 10 * H);
+  approx("5e. 41h 机芯戴 10h → 25h 续航", s5.soc * p40.tFullHours.value, 25, 1);
+  ok("5f. 小容量表充得更快（SOC 更高）", s5.soc > s3.soc, `${s5.soc.toFixed(3)} > ${s3.soc.toFixed(3)}`);
 }
 
 /* ---------- 6. 满链锚定 ---------- */
@@ -230,6 +245,19 @@ function paramsOf(p, override) {
   approx("K-1. soc=0.15 → kappa 0.92", PR.kappaOf(0.15, null), 0.92, 1e-9);
   approx("K-2. soc=0.05 → kappa 0.80", PR.kappaOf(0.05, null), 0.80, 1e-9);
   approx("K-3. soc=0.9 → kappa 1.00", PR.kappaOf(0.9, null), 1.00, 1e-9);
+}
+
+/* ---------- 尾段精度提示 ---------- */
+{
+  const params = paramsOf(profile("Hamilton", "H-10"));
+  const st = PR.createRuntimeState({ soc: 0.07, wearState: "OFF_WRIST", lastUpdateAtMs: 0 });
+  const r = PR.estimate(st, params, { nowMs: 0 });
+  ok("T-1. 剩余 ≤8h → precision=degraded", r.precision === "degraded", `p50=${r.remaining.p50Hours.toFixed(1)}h`);
+  ok("T-2. 出现摆幅/精度警告", r.warnings.some(w => w.indexOf("摆幅") > -1), r.warnings.join(" / "));
+
+  const st2 = PR.createRuntimeState({ soc: 0.5, wearState: "OFF_WRIST", lastUpdateAtMs: 0 });
+  const r2 = PR.estimate(st2, params, { nowMs: 0 });
+  eq("T-3. 中段 precision=normal", r2.precision, "normal");
 }
 
 /* ---------- 汇总 ---------- */

@@ -60,7 +60,7 @@
 
 字符串先归一化（大小写、空格连字符、品牌中英别名、J1/K1 等地区后缀），未精确命中时用编辑距离 ≤2 或 Jaccard ≥0.86 做相似匹配，命中后权重 ×0.8 并标为待确认。
 
-**A3 剩余动力递推**：佩戴时 `dSoc = K_WIND_BASE(0.10) × 活动系数 × dt`，手动表增益恒为 0；摘下时 `dSoc = -dt / tFullHours`；SOC 夹在 0–1，触顶不累计。
+**A3 剩余动力递推**：佩戴时 `dSoc = K_hours / tFullHours × dt`——`K_hours` 是「每佩戴 1 小时补回的续航小时」，久坐 1.5 / 日常 2.5 / 运动 3.5（依据实测：戴 10 小时约换回 18–36 小时续航，且与机芯容量无关），手动表恒为 0；摘下时 `dSoc = -dt / tFullHours`；SOC 夹在 0–1，触顶不累计。
 
 **A4 卡尔曼校准**（一维）：预测 `var += Q_PER_HOUR(1.67e-5) × dt`；观测「已上满链」z=1 / 「检测到停走」z=0（R=1e-4）强锚定，弱观测 R=2.5e-3。
 
@@ -68,11 +68,18 @@
 
 **输出契约**（字段与规范一致）：`state / offWristAt / remaining.{p50Hours,p10Hours,p90Hours,p50StopAt} / confidence / verdict / text / params.tFullHours.{value,source,matched,weight} / warnings[]`。
 
+**多轮累计与校准**：SOC 跨天、跨刷新延续；每次摘戴都结算一次（戴=充能、摘=放电），历史每段显示 `+42%` / `−12.5%`；「上满链」按钮把 SOC 锚到 100% 并清零方差；「近 N 天」行按同一相位（两次开始佩戴）比较，给出每日净变化与停走日期。
+
+**精度分级**：`p50 ≤ 8h` 时额外输出 `precision: degraded` 与「摆幅不足、可能日差 ±30 秒」警告——表还在走，但已不适合对时。首次使用（无任何佩戴历史）按 60% 电量起算，置信度 ×0.7 并提示先上满链。
+
+**精度分级**：`p50 ≤ 8h` 时额外输出 `precision: degraded`，并警告「摆幅不足、可能日差 ±30 秒」——表还在走，但已不适合对时。首次使用（无任何佩戴历史）按 60% 电量起算，置信度 ×0.7 并提示先上满链。
+
 **边界处理**：型号不匹配→品类默认并在 warnings 说明；型号非法或 `tFullHours≤0`→回退默认；手动值与库值偏差 >30%→输出冲突提示但仍以手动值为准；无主发条→抛 `FEATURE_DISABLED`；时钟回拨→dt 记 0；停走后恢复走时→按 0.35 保守重锚；参数改动→按新储备重算 SOC 而非清零。
 
 ```bash
 python scripts/build_watchdb.py   # 改完 data/watch-db.json 后重新内联
-node tests/power-reserve.test.js  # 49 项断言
+node tests/watch-db.test.js       # 41 项数据库校验
+node tests/power-reserve.test.js  # 56 项算法断言
 ```
 
 ### 4.1 · 动力储备预估与判定
@@ -118,8 +125,9 @@ node tests/power-reserve.test.js  # 49 项断言
 | **彩蛋** | 全屏五维空间 + 提线木偶 + 摩尔斯电码（详见下节） |
 | **表盘模式** | `?face` 极简全屏，适合做主屏图标 |
 | **PWA** | manifest + Service Worker，可添加到 iOS / Android 主屏，离线可用 |
-| **动力储备预估** | SOC 估算：摘戴状态机 → 级联参数匹配 → 每小时递推 + 卡尔曼校准 → 输出 p10/p50/p90、置信度与判定；内置 32 个型号 / 16 个机芯的参数库，支持手动锁定覆盖 |
+| **动力储备预估** | SOC 估算：摘戴状态机 → 级联参数匹配 → 每小时递推 + 卡尔曼校准 → 输出 p10/p50/p90、置信度与判定；每次摘戴逐轮累计，支持「上满链」强锚定、每段收支与近 7 天趋势预测 |
 | **轮换佩戴记录** | 两块表一键切换（表名可自定义，点击即改，最长 12 字），自动记录摘下与佩戴时间；显示最近佩戴/摘下、已静置时长、80 小时动力储备倒计时与上链提醒；完整历史可回溯，数据存 localStorage，支持两步确认清空 |
+| **手表库选择** | 参数面板支持「品牌 → 型号」级联下拉（27 品牌 / 73 型号），选中后自动带出机芯与标称续航；库里没有的型号可切「手动输入」 |
 | **响应式布局** | 桌面左右分栏（左表盘 / 右地图，左栏 sticky），≤1080px 自动单列 |
 
 ## 彩蛋：五维空间
@@ -167,8 +175,9 @@ E2 ·        K  —·—     A  ·—
 ├── dial.webp                         # 透明底表盘图（640px），供 Scriptable 小组件使用
 ├── murph38-scriptable-widget.js      # iOS 桌面小组件脚本（Scriptable）
 ├── src/power-reserve.js              # 动力储备算法模块（A1–A5，纯函数）
-├── data/watch-db.json                # 机型 / 机芯参数库（动力储备、上链类型）
-├── tests/power-reserve.test.js       # 算法单元测试（49 项）
+├── data/watch-db.json                # 机型 / 机芯参数库：27 品牌 / 73 型号 / 68 机芯（含振频、钻数）
+├── tests/power-reserve.test.js       # 算法单元测试（56 项）
+├── tests/watch-db.test.js            # 数据库校验（41 项：范围、唯一性、引用、黄金样本、别名）
 ├── docs/screens/                     # README 展示截图（含轮换与动力判定）
 ├── deploy/
 │   ├── murph38-ios-pwa.zip           # 静态托管部署包（含 _headers）

@@ -1026,6 +1026,36 @@
     letter-spacing:.03em;color:rgba(255,190,140,.92);
   }
   .rot-warn[hidden]{display:none}
+
+  .rot-spec-btn.anchor{color:#b8ffcb;border-color:rgba(141,255,160,.35)}
+  .rot-spec-btn.anchor:hover{border-color:rgba(141,255,160,.7);color:#d8ffe4}
+  .rot-trend{
+    margin-top:4px;font-family:var(--mono);font-size:9.5px;line-height:1.7;
+    letter-spacing:.03em;color:rgba(150,180,210,.92);
+  }
+  .rot-hist li .delta{
+    font-style:normal;font-family:var(--mono);font-size:9.5px;letter-spacing:.02em;
+    padding:1px 6px;border-radius:999px;flex:0 0 auto;
+  }
+  .rot-hist li .delta.up{color:#9fe9c3;background:rgba(80,200,140,.12);border:1px solid rgba(120,220,170,.3)}
+  .rot-hist li .delta.down{color:#ffcfa0;background:rgba(255,180,90,.10);border:1px solid rgba(255,190,110,.3)}
+
+  .rot-form select{
+    flex:1;min-width:0;font-family:var(--mono);font-size:10.5px;color:#eaf2ff;
+    text-transform:none;letter-spacing:.02em;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);
+    border-radius:8px;padding:5px 8px;outline:none;appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23b9d3f5' stroke-width='1.4' stroke-linecap='round'/></svg>");
+    background-repeat:no-repeat;background-position:right 8px center;
+  }
+  .rot-form select:focus{border-color:rgba(160,205,255,.6)}
+  .rot-form select option{background:#0b1220;color:#eaf2ff}
+  .rot-form input[readonly]{
+    color:rgba(180,230,200,.95);border-style:dashed;border-color:rgba(141,255,160,.35);
+  }
+  .rot-form .manual-row{display:grid;gap:8px}
+  .rot-form .manual-row[hidden]{display:none}
+  .rot-form .pick[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -1627,9 +1657,11 @@
 
   /* ---------------------------------------------------------------- 常量 */
   var CONST = {
-    K_WIND_BASE: 0.10,          // 佩戴时基础上链速率 SOC/小时
+    /* 充能按「每佩戴 1 小时换回多少小时续航」表达，与机芯容量无关：
+       文献实测 10 小时佩戴 ≈ 18–36 小时续航（滚珠轴承高、销钉轴套低） */
+    K_HOURS: { SEDENTARY: 1.5, DAILY: 2.5, SPORT: 3.5 },
     Q_PER_HOUR: 1.67e-5,        // 过程噪声（约 2%/天）
-    ACTIVITY: { SEDENTARY: 0.30, DAILY: 1.00, SPORT: 2.00 },
+    ACTIVITY: { SEDENTARY: 0.30, DAILY: 1.00, SPORT: 2.00 },   // 仅用于分类，速率见 K_HOURS
     ACCEL_SEDENTARY_MAX: 0.5,
     ACCEL_SPORT_MIN: 2.0,
     OFF_WRIST_MS: 5 * 60 * 1000,   // 连续无接触 5 分钟 → 摘下
@@ -1646,6 +1678,7 @@
     ],
     VERDICT: { AMPLE: 48, NOTICE: 24, CRITICAL: 6 },
     CONFIDENCE_FLOOR: 0.4,
+    ACCURACY_FLOOR_H: 8,        /* 低于这个剩余时长，走时精度已不可用 */
     RETICK_SOC: 0.35,              // 停走后恢复走时 → 保守锚定
     CATEGORY_DEFAULT: { AUTO: 40, MANUAL: 38 },
     WEIGHT: { MANUAL: 1.0, MODEL: 1.0, SERIES: 0.85, BRAND: 0.70, CATEGORY: 0.50 },
@@ -1664,7 +1697,11 @@
   var BRAND_ALIAS = {
     "精工": "seiko", "汉米尔顿": "hamilton", "雪铁纳": "certina", "浪琴": "longines",
     "帝舵": "tudor", "劳力士": "rolex", "欧米茄": "omega", "天梭": "tissot",
-    "美度": "mido", "豪利时": "oris", "诺莫斯": "nomos", "上海": "shanghai", "苹果": "apple"
+    "美度": "mido", "豪利时": "oris", "诺莫斯": "nomos", "上海": "shanghai", "苹果": "apple",
+    "海鸥": "seagull", "东方双狮": "orient", "东方牌": "vostok", "沛纳海": "panerai",
+    "万国": "iwc", "雷达": "rado", "荣汉斯": "junghans", "百年灵": "breitling",
+    "泰格豪雅": "tag heuer", "依塔": "eta", "塞利塔": "sellita", "卡西欧": "casio",
+    "美优达": "miyota", "西铁城美优达": "miyota", "索普罗德": "soprod"
   };
 
   function normalize(s) {
@@ -2014,7 +2051,7 @@
       lastUpdateAtMs: opts.lastUpdateAtMs != null ? opts.lastUpdateAtMs : 0,
       lastAnchorAtMs: opts.lastAnchorAtMs != null ? opts.lastAnchorAtMs : null,
       wornSecondsSinceAnchor: opts.wornSecondsSinceAnchor || 0,
-      accelRms: isNum(opts.accelRms) ? opts.accelRms : 0,
+      accelRms: isNum(opts.accelRms) ? opts.accelRms : 1.0,   /* 无传感器：按日常活动 */
       overflow: false
     };
   }
@@ -2024,6 +2061,14 @@
     if (accelRms < CONST.ACCEL_SEDENTARY_MAX) return CONST.ACTIVITY.SEDENTARY;
     if (accelRms > CONST.ACCEL_SPORT_MIN) return CONST.ACTIVITY.SPORT;
     return CONST.ACTIVITY.DAILY;
+  }
+
+  /* 加速度 → 每佩戴 1 小时补回的续航小时 */
+  function activityHours(accelRms) {
+    if (!isNum(accelRms)) return CONST.K_HOURS.DAILY;
+    if (accelRms < CONST.ACCEL_SEDENTARY_MAX) return CONST.K_HOURS.SEDENTARY;
+    if (accelRms > CONST.ACCEL_SPORT_MIN) return CONST.K_HOURS.SPORT;
+    return CONST.K_HOURS.DAILY;
   }
 
   function observationR(type) {
@@ -2047,8 +2092,9 @@
     /* A3 递推 */
     var dSoc = 0;
     if (state.wearState === "ON_WRIST") {
-      var gainRate = params.windingType === "MANUAL" ? 0 : CONST.K_WIND_BASE * activityFactor(state.accelRms);
-      dSoc = gainRate * dt;
+      /* 手动表不靠佩戴充能；自动表按活动档给「续航小时/佩戴小时」 */
+      var kHours = params.windingType === "MANUAL" ? 0 : activityHours(state.accelRms);
+      dSoc = (kHours > 0 && tFull > 0) ? (kHours / tFull) * dt : 0;
       out.wornSecondsSinceAnchor = state.wornSecondsSinceAnchor + dt * 3600;
     } else {
       dSoc = tFull > 0 ? -dt / tFull : 0;
@@ -2127,13 +2173,21 @@
     var p90 = remainingAt(state.soc + CONST.Z80 * sigma, tFull, kappa);
 
     var weight = params.tFullHours.weight;
-    var confidence = clamp(1 - sigma / 0.25, 0, 1) * weight;
+    var scale = isNum(params.confidenceScale) ? params.confidenceScale : 1;
+    var confidence = clamp(1 - sigma / 0.25, 0, 1) * weight * scale;
     var verdict = verdictOf(p50, state.wearState, confidence);
 
     var stopAtMs = opts.nowMs != null ? opts.nowMs + p50 * 3600000 : null;
     var text = buildText(p50, stopAtMs, verdict, opts.formatStop);
 
     var warnings = (params.warnings || []).slice();
+
+    /* 尾段：力矩不足时表还在走，但走时精度已经不能看了（实测末段日差可达 ±30s） */
+    var precision = "normal";
+    if (state.wearState !== "ON_WRIST" && p50 > 0 && p50 <= CONST.ACCURACY_FLOOR_H) {
+      precision = "degraded";
+      warnings.unshift("摆幅已不足，走时精度明显下降（可能日差 ±30 秒），这段时间只作计时参考");
+    }
     if (state.lastAnchorAtMs != null && opts.nowMs != null &&
         (opts.nowMs - state.lastAnchorAtMs) / 3600000 > CONST.STALE_ANCHOR_H) {
       warnings.push("已超过 " + CONST.STALE_ANCHOR_H + " 小时没有校准，估算区间变宽");
@@ -2145,6 +2199,7 @@
       remaining: { p50Hours: p50, p10Hours: p10, p90Hours: p90, p50StopAtMs: stopAtMs },
       confidence: confidence,
       verdict: verdict,
+      precision: precision,
       text: text,
       params: {
         tFullHours: {
@@ -2159,6 +2214,7 @@
       overrides: (params.overrides || []).slice(),
       assumptions: [
         "摘下期间未佩戴、未上链",
+        "未接加速度传感器，充能按日常活动强度（每戴 1 小时补 2.5 小时续航）估算",
         "擒纵功率近似恒定，剩余能量随时间线性下降",
         "环境温度 20–25°C"
       ],
@@ -2206,11 +2262,12 @@
     estimate: estimate,
     estimateOnOffWrist: estimateOnOffWrist,
     kappaOf: kappaOf,
-    activityFactor: activityFactor
+    activityFactor: activityFactor,
+    activityHours: activityHours
   };
 });
 /* ==== 内联：watch-db.json（构建注入，勿手改） ==== */
-window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动力储备参考库：tFullHours 为出厂满链续航（小时），非当前剩余。数据用于估算与匹配，实际以说明书为准。","brands":[{"brand":"Hamilton","aliases":["汉米尔顿"],"medianHours":{"AUTO":80,"MANUAL":null},"models":[{"model":"H-10","series":"Khaki Field","caliber":"H-10","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["墨菲","Murph","卡其野战"]},{"model":"H-40","series":"Khaki Field","caliber":"H-40","tFullHours":80,"windingType":"AUTO","hasMainspring":true},{"model":"H-50","series":"Khaki Navy","caliber":"H-50","tFullHours":80,"windingType":"AUTO","hasMainspring":true},{"model":"H-12","series":"Jazzmaster","caliber":"H-12","tFullHours":38,"windingType":"AUTO","hasMainspring":true},{"model":"ETA 2824-2","series":"Khaki Aviation","caliber":"ETA 2824-2","tFullHours":38,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Seiko","aliases":["精工"],"medianHours":{"AUTO":50,"MANUAL":45},"models":[{"model":"6R55","series":"Prospex","caliber":"6R55","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"aliases":["SPB453","SPB453J1"]},{"model":"6R35","series":"Prospex","caliber":"6R35","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"aliases":["SPB121"]},{"model":"4R36","series":"Seiko 5 Sports","caliber":"4R36","tFullHours":41,"windingType":"AUTO","hasMainspring":true,"aliases":["SRPD","SRPE"]},{"model":"NH35","series":"Seiko 5 Sports","caliber":"NH35","tFullHours":41,"windingType":"AUTO","hasMainspring":true},{"model":"6L35","series":"Presage","caliber":"6L35","tFullHours":45,"windingType":"AUTO","hasMainspring":true},{"model":"9S65","series":"Grand Seiko","caliber":"9S65","tFullHours":72,"windingType":"AUTO","hasMainspring":true},{"model":"7N42","series":"Quartz","caliber":"7N42","tFullHours":0,"windingType":"NONE","hasMainspring":false}]},{"brand":"Certina","aliases":["雪铁纳"],"medianHours":{"AUTO":80,"MANUAL":null},"models":[{"model":"Powermatic 80","series":"DS Action","caliber":"Powermatic 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["小海龟","DS Action Diver"]},{"model":"DS PH200M","series":"DS PH200M","caliber":"Powermatic 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["五十雪"]}]},{"brand":"Longines","aliases":["浪琴"],"medianHours":{"AUTO":64,"MANUAL":null},"models":[{"model":"L888","series":"Master Collection","caliber":"L888","tFullHours":72,"windingType":"AUTO","hasMainspring":true},{"model":"L888.5","series":"Conquest","caliber":"L888.5","tFullHours":72,"windingType":"AUTO","hasMainspring":true},{"model":"L893","series":"Spirit","caliber":"L893","tFullHours":64,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Tudor","aliases":["帝舵"],"medianHours":{"AUTO":70,"MANUAL":null},"models":[{"model":"MT5602","series":"Black Bay","caliber":"MT5602","tFullHours":70,"windingType":"AUTO","hasMainspring":true},{"model":"MT5612","series":"Pelagos","caliber":"MT5612","tFullHours":70,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Rolex","aliases":["劳力士"],"medianHours":{"AUTO":70,"MANUAL":null},"models":[{"model":"3235","series":"Datejust","caliber":"3235","tFullHours":70,"windingType":"AUTO","hasMainspring":true},{"model":"3135","series":"Submariner","caliber":"3135","tFullHours":48,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Omega","aliases":["欧米茄"],"medianHours":{"AUTO":60,"MANUAL":null},"models":[{"model":"8900","series":"Seamaster","caliber":"8900","tFullHours":60,"windingType":"AUTO","hasMainspring":true},{"model":"8800","series":"Seamaster","caliber":"8800","tFullHours":55,"windingType":"AUTO","hasMainspring":true},{"model":"3861","series":"Speedmaster","caliber":"3861","tFullHours":50,"windingType":"MANUAL","hasMainspring":true}]},{"brand":"Tissot","aliases":["天梭"],"medianHours":{"AUTO":80,"MANUAL":null},"models":[{"model":"Powermatic 80","series":"PRX","caliber":"Powermatic 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Mido","aliases":["美度"],"medianHours":{"AUTO":80,"MANUAL":null},"models":[{"model":"Caliber 80","series":"Commander","caliber":"Caliber 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Oris","aliases":["豪利时"],"medianHours":{"AUTO":41,"MANUAL":null},"models":[{"model":"733","series":"Divers Sixty-Five","caliber":"733","tFullHours":38,"windingType":"AUTO","hasMainspring":true},{"model":"400","series":"Divers Sixty-Five","caliber":"Oris 400","tFullHours":120,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Nomos","aliases":["诺莫斯"],"medianHours":{"AUTO":42,"MANUAL":43},"models":[{"model":"Alpha","series":"Tangente","caliber":"Alpha","tFullHours":43,"windingType":"MANUAL","hasMainspring":true},{"model":"DUW 3001","series":"Tangente","caliber":"DUW 3001","tFullHours":42,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Shanghai","aliases":["上海"],"medianHours":{"AUTO":null,"MANUAL":38},"models":[{"model":"7120","series":"SS7","caliber":"SS7 / ZSH","tFullHours":38,"windingType":"MANUAL","hasMainspring":true,"aliases":["统机","老上海"]}]},{"brand":"Apple","aliases":["苹果"],"medianHours":{"AUTO":null,"MANUAL":null},"models":[{"model":"Watch Series","series":"Apple Watch","caliber":null,"tFullHours":0,"windingType":"NONE","hasMainspring":false}]}],"calibers":[{"caliber":"H-10","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"brands":["Hamilton"]},{"caliber":"6R55","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"brands":["Seiko"]},{"caliber":"6R35","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"brands":["Seiko"]},{"caliber":"4R36","tFullHours":41,"windingType":"AUTO","hasMainspring":true,"brands":["Seiko"]},{"caliber":"NH35","tFullHours":41,"windingType":"AUTO","hasMainspring":true,"brands":["Seiko"]},{"caliber":"9S65","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"brands":["Seiko"]},{"caliber":"Powermatic 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"brands":["Certina","Tissot","Mido"]},{"caliber":"L888","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"brands":["Longines"]},{"caliber":"L888.5","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"brands":["Longines"]},{"caliber":"MT5602","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"brands":["Tudor"]},{"caliber":"3235","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"brands":["Rolex"]},{"caliber":"3135","tFullHours":48,"windingType":"AUTO","hasMainspring":true,"brands":["Rolex"]},{"caliber":"8900","tFullHours":60,"windingType":"AUTO","hasMainspring":true,"brands":["Omega"]},{"caliber":"3861","tFullHours":50,"windingType":"MANUAL","hasMainspring":true,"brands":["Omega"]},{"caliber":"Alpha","tFullHours":43,"windingType":"MANUAL","hasMainspring":true,"brands":["Nomos"]},{"caliber":"SS7 / ZSH","tFullHours":38,"windingType":"MANUAL","hasMainspring":true,"brands":["Shanghai"]}]};
+window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动力储备参考库。tFullHours 为出厂满链续航（小时），不是当前剩余。数值取自厂家规格与公开机芯资料，个体差异约 ±10–15%，实际以说明书与实测为准。","specSource":"厂家规格 / 公开机芯资料（Caliber Corner、WatchPolice、Seiko 官方等）","brands":[{"brand":"Hamilton","aliases":["汉米尔顿"],"medianHours":{"AUTO":80,"MANUAL":80},"models":[{"model":"H-10","series":"Khaki Field","caliber":"H-10","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["墨菲","Murph","卡其野战","Khaki Field Auto"]},{"model":"H-12","series":"Jazzmaster","caliber":"H-12","tFullHours":80,"windingType":"AUTO","hasMainspring":true},{"model":"H-21","series":"Khaki Aviation","caliber":"H-21","tFullHours":60,"windingType":"AUTO","hasMainspring":true},{"model":"H-31","series":"Khaki Navy","caliber":"H-31","tFullHours":60,"windingType":"AUTO","hasMainspring":true},{"model":"H-40","series":"Khaki Field","caliber":"H-40","tFullHours":80,"windingType":"AUTO","hasMainspring":true},{"model":"H-50","series":"Khaki Field Mechanical","caliber":"H-50","tFullHours":80,"windingType":"MANUAL","hasMainspring":true}]},{"brand":"Seiko","aliases":["精工"],"medianHours":{"AUTO":50,"MANUAL":45},"models":[{"model":"6R55","series":"Prospex","caliber":"6R55","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"aliases":["SPB453","SPB453J1"]},{"model":"6R35","series":"Prospex","caliber":"6R35","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"aliases":["SPB121","Alpinist"]},{"model":"6R15","series":"Prospex","caliber":"6R15","tFullHours":50,"windingType":"AUTO","hasMainspring":true},{"model":"4R36","series":"Seiko 5 Sports","caliber":"4R36","tFullHours":41,"windingType":"AUTO","hasMainspring":true,"aliases":["SRPD","SRPE","Turtle"]},{"model":"4R35","series":"Presage","caliber":"4R35","tFullHours":41,"windingType":"AUTO","hasMainspring":true},{"model":"7S26","series":"Seiko 5","caliber":"7S26","tFullHours":41,"windingType":"AUTO","hasMainspring":true},{"model":"NH35","series":"Seiko Instruments","caliber":"NH35","tFullHours":41,"windingType":"AUTO","hasMainspring":true,"aliases":["NH35A","NH36","NH38"]},{"model":"6L35","series":"Presage","caliber":"6L35","tFullHours":45,"windingType":"AUTO","hasMainspring":true},{"model":"8L35","series":"Prospex","caliber":"8L35","tFullHours":50,"windingType":"AUTO","hasMainspring":true},{"model":"9S65","series":"Grand Seiko","caliber":"9S65","tFullHours":72,"windingType":"AUTO","hasMainspring":true},{"model":"9SA5","series":"Grand Seiko","caliber":"9SA5","tFullHours":80,"windingType":"AUTO","hasMainspring":true},{"model":"7N42","series":"Quartz","caliber":"7N42","tFullHours":0,"windingType":"NONE","hasMainspring":false}]},{"brand":"Miyota","aliases":["西铁城美优达"],"medianHours":{"AUTO":42,"MANUAL":null},"models":[{"model":"9015","series":"Miyota 90","caliber":"9015","tFullHours":42,"windingType":"AUTO","hasMainspring":true},{"model":"9039","series":"Miyota 90","caliber":"9039","tFullHours":42,"windingType":"AUTO","hasMainspring":true},{"model":"8215","series":"Miyota 82","caliber":"8215","tFullHours":42,"windingType":"AUTO","hasMainspring":true},{"model":"9132","series":"Miyota 91","caliber":"9132","tFullHours":40,"windingType":"AUTO","hasMainspring":true}]},{"brand":"ETA","aliases":["依塔"],"medianHours":{"AUTO":42,"MANUAL":46},"models":[{"model":"2824-2","series":"ETA 28","caliber":"2824-2","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"aliases":["2824"]},{"model":"2836-2","series":"ETA 28","caliber":"2836-2","tFullHours":38,"windingType":"AUTO","hasMainspring":true},{"model":"2892-A2","series":"ETA 28","caliber":"2892-A2","tFullHours":42,"windingType":"AUTO","hasMainspring":true,"aliases":["2892"]},{"model":"7750","series":"Valjoux","caliber":"7750","tFullHours":48,"windingType":"AUTO","hasMainspring":true,"aliases":["Valjoux 7750"]},{"model":"6497","series":"Unitas","caliber":"6497","tFullHours":46,"windingType":"MANUAL","hasMainspring":true,"aliases":["6498"]},{"model":"C07.111","series":"Powermatic","caliber":"C07.111","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["Powermatic 80"]},{"model":"C07.611","series":"Powermatic","caliber":"C07.611","tFullHours":80,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Sellita","aliases":["塞利塔"],"medianHours":{"AUTO":42,"MANUAL":90},"models":[{"model":"SW200-1","series":"Sellita SW200","caliber":"SW200-1","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"aliases":["SW200"]},{"model":"SW300-1","series":"Sellita SW300","caliber":"SW300-1","tFullHours":42,"windingType":"AUTO","hasMainspring":true,"aliases":["SW300"]},{"model":"SW500","series":"Sellita SW500","caliber":"SW500","tFullHours":48,"windingType":"AUTO","hasMainspring":true},{"model":"SW510M","series":"Sellita SW510","caliber":"SW510M","tFullHours":90,"windingType":"MANUAL","hasMainspring":true}]},{"brand":"Soprod","aliases":[],"medianHours":{"AUTO":42,"MANUAL":null},"models":[{"model":"A10","series":"Soprod","caliber":"A10","tFullHours":42,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Certina","aliases":["雪铁纳"],"medianHours":{"AUTO":80,"MANUAL":null},"models":[{"model":"Powermatic 80","series":"DS Action","caliber":"Powermatic 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["小海龟","DS Action Diver"]},{"model":"DS PH200M","series":"DS PH200M","caliber":"Powermatic 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["五十雪"]}]},{"brand":"Tissot","aliases":["天梭"],"medianHours":{"AUTO":80,"MANUAL":null},"models":[{"model":"Powermatic 80","series":"PRX","caliber":"Powermatic 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["PRX","力洛克","Le Locle"]},{"model":"ETA 2824-2","series":"Seastar","caliber":"2824-2","tFullHours":38,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Mido","aliases":["美度"],"medianHours":{"AUTO":80,"MANUAL":null},"models":[{"model":"Caliber 80","series":"Commander","caliber":"Caliber 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["领航者","Ocean Star"]}]},{"brand":"Rado","aliases":["雷达"],"medianHours":{"AUTO":80,"MANUAL":null},"models":[{"model":"R763","series":"Captain Cook","caliber":"R763","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"aliases":["库克船长"]}]},{"brand":"Longines","aliases":["浪琴"],"medianHours":{"AUTO":68,"MANUAL":null},"models":[{"model":"L888","series":"Master Collection","caliber":"L888","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"aliases":["名匠"]},{"model":"L888.5","series":"Conquest","caliber":"L888.5","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"aliases":["康卡斯"]},{"model":"L893","series":"Spirit","caliber":"L893","tFullHours":64,"windingType":"AUTO","hasMainspring":true,"aliases":["先行者"]}]},{"brand":"Tudor","aliases":["帝舵"],"medianHours":{"AUTO":70,"MANUAL":null},"models":[{"model":"MT5602","series":"Black Bay","caliber":"MT5602","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"aliases":["碧湾"]},{"model":"MT5612","series":"Pelagos","caliber":"MT5612","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"aliases":["领潜"]},{"model":"MT5621","series":"North Flag","caliber":"MT5621","tFullHours":70,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Rolex","aliases":["劳力士"],"medianHours":{"AUTO":70,"MANUAL":null},"models":[{"model":"3235","series":"Datejust","caliber":"3235","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"aliases":["日志型"]},{"model":"3135","series":"Submariner","caliber":"3135","tFullHours":48,"windingType":"AUTO","hasMainspring":true,"aliases":["水鬼"]},{"model":"4130","series":"Daytona","caliber":"4130","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"aliases":["迪通拿"]},{"model":"3285","series":"GMT-Master II","caliber":"3285","tFullHours":70,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Omega","aliases":["欧米茄"],"medianHours":{"AUTO":58,"MANUAL":50},"models":[{"model":"8800","series":"Seamaster","caliber":"8800","tFullHours":55,"windingType":"AUTO","hasMainspring":true,"aliases":["海马"]},{"model":"8900","series":"Seamaster","caliber":"8900","tFullHours":60,"windingType":"AUTO","hasMainspring":true},{"model":"9300","series":"Seamaster","caliber":"9300","tFullHours":60,"windingType":"AUTO","hasMainspring":true},{"model":"3861","series":"Speedmaster","caliber":"3861","tFullHours":50,"windingType":"MANUAL","hasMainspring":true,"aliases":["超霸","登月表"]}]},{"brand":"Oris","aliases":["豪利时"],"medianHours":{"AUTO":65,"MANUAL":null},"models":[{"model":"733","series":"Divers Sixty-Five","caliber":"733","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"aliases":["65复刻"]},{"model":"754","series":"Aquis","caliber":"754","tFullHours":38,"windingType":"AUTO","hasMainspring":true},{"model":"400","series":"Divers Sixty-Five","caliber":"Oris 400","tFullHours":120,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Nomos","aliases":["诺莫斯"],"medianHours":{"AUTO":42,"MANUAL":43},"models":[{"model":"Alpha","series":"Tangente","caliber":"Alpha","tFullHours":43,"windingType":"MANUAL","hasMainspring":true},{"model":"DUW 3001","series":"Tangente","caliber":"DUW 3001","tFullHours":42,"windingType":"AUTO","hasMainspring":true},{"model":"DUW 6101","series":"Tangente","caliber":"DUW 6101","tFullHours":42,"windingType":"AUTO","hasMainspring":true}]},{"brand":"Junghans","aliases":["荣汉斯"],"medianHours":{"AUTO":38,"MANUAL":null},"models":[{"model":"J800.1","series":"Max Bill","caliber":"J800.1","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"aliases":["Max Bill","包豪斯"]}]},{"brand":"IWC","aliases":["万国"],"medianHours":{"AUTO":96,"MANUAL":null},"models":[{"model":"32111","series":"Pilot's Watch","caliber":"32111","tFullHours":120,"windingType":"AUTO","hasMainspring":true,"aliases":["飞行员"]},{"model":"69380","series":"Portugieser","caliber":"69380","tFullHours":46,"windingType":"AUTO","hasMainspring":true,"aliases":["葡计"]}]},{"brand":"Panerai","aliases":["沛纳海"],"medianHours":{"AUTO":72,"MANUAL":null},"models":[{"model":"P.900","series":"Luminor","caliber":"P.900","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"aliases":["庐米诺"]}]},{"brand":"Breitling","aliases":["百年灵"],"medianHours":{"AUTO":70,"MANUAL":null},"models":[{"model":"B20","series":"Superocean","caliber":"B20","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"aliases":["超级海洋"]}]},{"brand":"TAG Heuer","aliases":["泰格豪雅"],"medianHours":{"AUTO":38,"MANUAL":null},"models":[{"model":"Calibre 5","series":"Aquaracer","caliber":"Calibre 5","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"aliases":["竞潜"]}]},{"brand":"Vostok","aliases":["东方牌"],"medianHours":{"AUTO":31,"MANUAL":null},"models":[{"model":"2416B","series":"Amphibia","caliber":"2416B","tFullHours":31,"windingType":"AUTO","hasMainspring":true,"aliases":["两栖人"]}]},{"brand":"Seagull","aliases":["海鸥"],"medianHours":{"AUTO":38,"MANUAL":45},"models":[{"model":"ST2130","series":"Seagull ST","caliber":"ST2130","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"aliases":["2130"]},{"model":"ST19","series":"Seagull ST","caliber":"ST19","tFullHours":45,"windingType":"MANUAL","hasMainspring":true,"aliases":["1963"]}]},{"brand":"Shanghai","aliases":["上海"],"medianHours":{"AUTO":null,"MANUAL":38},"models":[{"model":"7120","series":"SS7","caliber":"SS7 / ZSH","tFullHours":38,"windingType":"MANUAL","hasMainspring":true,"aliases":["统机","老上海","SS7"]}]},{"brand":"Orient","aliases":["东方双狮"],"medianHours":{"AUTO":40,"MANUAL":null},"models":[{"model":"F6922","series":"Bambino","caliber":"F6922","tFullHours":40,"windingType":"AUTO","hasMainspring":true,"aliases":["小圆桌","Bambino"]}]},{"brand":"Casio","aliases":["卡西欧"],"medianHours":{"AUTO":null,"MANUAL":null},"models":[{"model":"Quartz","series":"G-SHOCK","caliber":null,"tFullHours":0,"windingType":"NONE","hasMainspring":false,"aliases":["G-SHOCK","Gshock","EDIFICE","卡西欧石英"]}]},{"brand":"Apple","aliases":["苹果"],"medianHours":{"AUTO":null,"MANUAL":null},"models":[{"model":"Watch Series","series":"Apple Watch","caliber":null,"tFullHours":0,"windingType":"NONE","hasMainspring":false,"aliases":["Apple Watch","Watch Ultra","Watch SE","Series 9"]}]}],"calibers":[{"caliber":"H-10","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"jewels":25,"brands":["Hamilton"]},{"caliber":"H-12","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"brands":["Hamilton"]},{"caliber":"H-21","tFullHours":60,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"brands":["Hamilton"]},{"caliber":"H-31","tFullHours":60,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"brands":["Hamilton"]},{"caliber":"H-40","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"brands":["Hamilton"]},{"caliber":"H-50","tFullHours":80,"windingType":"MANUAL","hasMainspring":true,"beatRate":21600,"brands":["Hamilton"]},{"caliber":"6R55","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"jewels":24,"brands":["Seiko"]},{"caliber":"6R35","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"jewels":24,"brands":["Seiko"]},{"caliber":"6R15","tFullHours":50,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"jewels":23,"brands":["Seiko"]},{"caliber":"4R36","tFullHours":41,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"jewels":24,"brands":["Seiko"]},{"caliber":"4R35","tFullHours":41,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"jewels":23,"brands":["Seiko"]},{"caliber":"7S26","tFullHours":41,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"jewels":21,"brands":["Seiko"]},{"caliber":"NH35","tFullHours":41,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"jewels":24,"brands":["Seiko"]},{"caliber":"6L35","tFullHours":45,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Seiko"]},{"caliber":"8L35","tFullHours":50,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Seiko"]},{"caliber":"9S65","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Seiko"]},{"caliber":"9SA5","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"beatRate":36000,"brands":["Seiko"]},{"caliber":"9015","tFullHours":42,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":24,"brands":["Miyota"]},{"caliber":"9039","tFullHours":42,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":24,"brands":["Miyota"]},{"caliber":"8215","tFullHours":42,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"jewels":21,"brands":["Miyota"]},{"caliber":"9132","tFullHours":40,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":26,"brands":["Miyota"]},{"caliber":"2824-2","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":25,"brands":["ETA"]},{"caliber":"2836-2","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":25,"brands":["ETA"]},{"caliber":"2892-A2","tFullHours":42,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":21,"brands":["ETA"]},{"caliber":"7750","tFullHours":48,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":25,"brands":["ETA","Valjoux"]},{"caliber":"6497","tFullHours":46,"windingType":"MANUAL","hasMainspring":true,"beatRate":18000,"jewels":17,"brands":["ETA","Unitas"]},{"caliber":"C07.111","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"jewels":23,"brands":["ETA"]},{"caliber":"C07.611","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"brands":["ETA"]},{"caliber":"SW200-1","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":26,"brands":["Sellita"]},{"caliber":"SW300-1","tFullHours":42,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":25,"brands":["Sellita"]},{"caliber":"SW500","tFullHours":48,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Sellita"]},{"caliber":"SW510M","tFullHours":90,"windingType":"MANUAL","hasMainspring":true,"beatRate":21600,"jewels":17,"brands":["Sellita"]},{"caliber":"A10","tFullHours":42,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":26,"brands":["Soprod"]},{"caliber":"Powermatic 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"jewels":23,"brands":["Certina","Tissot","Mido","Rado"]},{"caliber":"Caliber 80","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"brands":["Mido"]},{"caliber":"R763","tFullHours":80,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"brands":["Rado"]},{"caliber":"L888","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"beatRate":25200,"jewels":21,"brands":["Longines"]},{"caliber":"L888.5","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"beatRate":25200,"brands":["Longines"]},{"caliber":"L893","tFullHours":64,"windingType":"AUTO","hasMainspring":true,"beatRate":25200,"brands":["Longines"]},{"caliber":"MT5602","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":25,"brands":["Tudor"]},{"caliber":"MT5612","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Tudor"]},{"caliber":"MT5621","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Tudor"]},{"caliber":"3235","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":31,"brands":["Rolex"]},{"caliber":"3135","tFullHours":48,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":31,"brands":["Rolex"]},{"caliber":"4130","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":44,"brands":["Rolex"]},{"caliber":"3285","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Rolex"]},{"caliber":"8800","tFullHours":55,"windingType":"AUTO","hasMainspring":true,"beatRate":25200,"brands":["Omega"]},{"caliber":"8900","tFullHours":60,"windingType":"AUTO","hasMainspring":true,"beatRate":25200,"brands":["Omega"]},{"caliber":"9300","tFullHours":60,"windingType":"AUTO","hasMainspring":true,"beatRate":25200,"brands":["Omega"]},{"caliber":"3861","tFullHours":50,"windingType":"MANUAL","hasMainspring":true,"beatRate":21600,"brands":["Omega"]},{"caliber":"733","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Oris"]},{"caliber":"754","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Oris"]},{"caliber":"Oris 400","tFullHours":120,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Oris"]},{"caliber":"Alpha","tFullHours":43,"windingType":"MANUAL","hasMainspring":true,"beatRate":21600,"brands":["Nomos"]},{"caliber":"DUW 3001","tFullHours":42,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"brands":["Nomos"]},{"caliber":"DUW 6101","tFullHours":42,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"brands":["Nomos"]},{"caliber":"J800.1","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Junghans"]},{"caliber":"32111","tFullHours":120,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["IWC"]},{"caliber":"69380","tFullHours":46,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["IWC"]},{"caliber":"P.900","tFullHours":72,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Panerai"]},{"caliber":"B20","tFullHours":70,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["Breitling"]},{"caliber":"Calibre 5","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"brands":["TAG Heuer"]},{"caliber":"2416B","tFullHours":31,"windingType":"AUTO","hasMainspring":true,"beatRate":19800,"jewels":31,"brands":["Vostok"]},{"caliber":"ST2130","tFullHours":38,"windingType":"AUTO","hasMainspring":true,"beatRate":28800,"jewels":26,"brands":["Seagull"]},{"caliber":"ST19","tFullHours":45,"windingType":"MANUAL","hasMainspring":true,"beatRate":21600,"brands":["Seagull"]},{"caliber":"SS7 / ZSH","tFullHours":38,"windingType":"MANUAL","hasMainspring":true,"beatRate":21600,"jewels":19,"brands":["Shanghai"]},{"caliber":"F6922","tFullHours":40,"windingType":"AUTO","hasMainspring":true,"beatRate":21600,"jewels":22,"brands":["Orient"]},{"caliber":"7N42","tFullHours":0,"windingType":"NONE","hasMainspring":false,"brands":["Seiko"]}]};
 /*__PR_END__*/
 (function(){
   "use strict";
@@ -3205,26 +3262,48 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
     }catch(e){}
   }
 
+  /* 闭合当前未结束的区间：先结算 SOC，再写 socTo */
+  function rotCloseSegment(w, now){
+    var last = rot.seg[rot.seg.length - 1];
+    if (!last || last.w !== w || last.to != null) return;
+    rotSettle(w, now, "OFF_WRIST");
+    last.to = Math.max(now, last.from);
+    var rt = rot.rt && rot.rt[w];
+    last.socTo = (rt && isFinite(rt.soc)) ? rt.soc : (isFinite(last.socFrom) ? last.socFrom : null);
+  }
+
   function rotWear(w){
     var now = trueNow();
     if (rot.current === w){ rotSay("「" + rotName(w) + "」已在佩戴中，未重复记录"); return; }
-    var last = rot.seg[rot.seg.length - 1];
-    if (rot.current && last && last.to == null) last.to = Math.max(now, last.from);
-    if (rot.current && rot.current !== w) rotSettle(rot.current, now, "OFF_WRIST");
-    rot.seg.push({ w: w, from: now, to: null });
-    rot.current = w; rot.since = now;
+    if (rot.current) rotCloseSegment(rot.current, now);
     rotSettle(w, now, "ON_WRIST");
+    var rtNew = rot.rt && rot.rt[w];
+    rot.seg.push({ w: w, from: now, to: null, socFrom: (rtNew && isFinite(rtNew.soc)) ? rtNew.soc : 1, socTo: null });
+    rot.current = w; rot.since = now;
     rotSave(); rotRender();
     rotSay("已切换到「" + rotName(w) + "」，开始计时");
+  }
+
+  /* 上满链：强锚定 SOC=1，方差归零，重新倒计时 */
+  function rotAnchor(w){
+    var now = trueNow();
+    if (!rot.rt) rot.rt = {};
+    var worn = rot.current === w;
+    rot.rt[w] = { soc: 1, variance: 0, assumed: false,
+      wearState: worn ? "ON_WRIST" : "OFF_WRIST",
+      offWristAtMs: worn ? null : now,
+      lastUpdateAtMs: now, lastAnchorAtMs: now };
+    var last = rot.seg[rot.seg.length - 1];
+    if (last && last.w === w && last.to == null) last.socFrom = 1;
+    rotSave(); rotRender();
+    rotSay("已按满链锚定，剩余按 " + rotName(w) + " 的满链时长重新计时");
   }
 
   function rotOff(){
     if (!rot.current){ rotSay("当前没有佩戴中的手表"); return; }
     var now = trueNow();
-    var last = rot.seg[rot.seg.length - 1];
-    if (last && last.to == null) last.to = Math.max(now, last.from);
     var w = rot.current;
-    rotSettle(w, now, "OFF_WRIST");
+    rotCloseSegment(w, now);
     rot.current = null; rot.since = null;
     rotSave(); rotRender();
     rotSay("「" + rotName(w) + "」的摘下时间已记录");
@@ -3309,9 +3388,12 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
         card.querySelector("[data-conf]").textContent =
           (j.confidence == null) ? "—" : ("置信度 " + Math.round(j.confidence * 100) + "%");
         card.querySelector("[data-advice]").textContent = j.advice;
+        var trendEl = card.querySelector("[data-trend]");
+        if (trendEl) trendEl.textContent = rotTrend(w, now);
         var warnEl = card.querySelector("[data-warn]");
         if (warnEl){
-          warnEl.textContent = (j.warnings && j.warnings.length) ? "⚠ " + j.warnings[0] : "";
+          warnEl.textContent = (j.warnings && j.warnings.length)
+            ? "⚠ " + j.warnings.slice(0, 2).join("；") : "";
           warnEl.hidden = !(j.warnings && j.warnings.length);
         }
       }
@@ -3359,9 +3441,18 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
       rotHistEl.innerHTML = list.length ? list.map(function(sg){
         var closed = sg.to != null;
         var dur = (closed ? sg.to : now) - sg.from;
+        var deltaHtml = "";
+        if (sg.socFrom != null){
+          var toSoc = closed
+            ? (sg.socTo != null ? sg.socTo : sg.socFrom)
+            : ((rot.rt && rot.rt[sg.w] && isFinite(rot.rt[sg.w].soc)) ? rot.rt[sg.w].soc : sg.socFrom);
+          var d = toSoc - sg.socFrom;
+          var cls = d >= 0 ? "up" : "down";
+          deltaHtml = '<i class="delta ' + cls + '">' + (d >= 0 ? "+" : "") + Math.round(d * 100) + '%</i>';
+        }
         return "<li><b>" + rotName(sg.w) + "</b><span>" +
                rotDate(sg.from) + " → " + (closed ? rotDate(sg.to) : "至今") +
-               "</span><em>" + rotDur(dur) + "</em></li>";
+               "</span>" + deltaHtml + "<em>" + rotDur(dur) + "</em></li>";
       }).join("") : '<li class="empty">暂无记录</li>';
     }
   }
@@ -3397,14 +3488,16 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
     if (!rot.rt) rot.rt = {};
     var rt = rot.rt[w];
     if (!rt || !isFinite(rt.soc)){
-      /* 首次估算：按历史区间反推 SOC，避免「静置 58 小时却仍显示满链」 */
+      /* 有历史：按最后一次摘下反推；没有任何历史：按 60% 保守起算并标记 assumed */
       var wornNow = rot.current === w;
       var offAt = rotLastOf(w, "to");
-      var soc0 = 1;
+      var soc0 = 1, assumed = false;
       if (!wornNow && offAt != null && isFinite(reserveH) && reserveH > 0){
         soc0 = Math.max(0, Math.min(1, 1 - (now - offAt) / (reserveH * 3600e3)));
+      } else if (!wornNow && offAt == null){
+        soc0 = 0.6; assumed = true;
       }
-      rt = rot.rt[w] = { soc: soc0, variance: 1e-4,
+      rt = rot.rt[w] = { soc: soc0, variance: assumed ? 1e-3 : 1e-4, assumed: assumed,
         wearState: wornNow ? "ON_WRIST" : "OFF_WRIST",
         offWristAtMs: wornNow ? null : offAt,
         lastUpdateAtMs: now, lastAnchorAtMs: now };
@@ -3412,11 +3505,43 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
     return rt;
   }
 
+  /* 趋势：比较最近两次「开始佩戴」时的 SOC（同一相位），得出每天净变化。
+     用同一相位可以避免「刚满链 vs 刚掉电」造成的假下滑 */
+  function rotTrend(w, now){
+    var since = now - 7 * 86400e3;
+    var segs = rot.seg.filter(function(sg){
+      return sg.w === w && sg.socFrom != null && ((sg.to || now) >= since);
+    });
+    if (segs.length < 2) return "";
+
+    var last = segs[segs.length - 1], prev = segs[segs.length - 2];
+    var spanDays = (last.from - prev.from) / 86400e3;
+    if (!(spanDays > 0.4)) return "";
+
+    var perDay = (last.socFrom - prev.socFrom) / spanDays;
+    var rtW = rot.rt && rot.rt[w];
+    var socNow = (rtW && isFinite(rtW.soc)) ? rtW.soc : last.socFrom;
+    var spanTxt = spanDays >= 1.5 ? ("近 " + Math.round(spanDays) + " 天") : "最近两次佩戴";
+
+    if (Math.abs(perDay) < 0.004){
+      return spanTxt + "基本持平（每天戴完能补回夜里掉的）";
+    }
+    var pct = (perDay > 0 ? "+" : "") + (perDay * 100).toFixed(1) + "%/天";
+    if (perDay < 0 && socNow > 0){
+      var days = Math.max(1, Math.ceil(socNow / (-perDay)));
+      return spanTxt + " " + pct + " · 照此节奏约 " + days + " 天后停走（" +
+             rotDate(now + days * 86400e3) + "）";
+    }
+    return spanTxt + " " + pct + "（每天都有富余）";
+  }
+
   function rotPersistRuntime(w, st){
     if (!rot.rt) rot.rt = {};
+    var prev = rot.rt[w] || {};
+    var assumed = !!prev.assumed && st.soc < 0.99;
     rot.rt[w] = { soc: st.soc, variance: st.variance, wearState: st.wearState,
                   offWristAtMs: st.offWristAtMs, lastUpdateAtMs: st.lastUpdateAtMs,
-                  lastAnchorAtMs: st.lastAnchorAtMs };
+                  lastAnchorAtMs: st.lastAnchorAtMs, assumed: assumed };
   }
 
   /* 统一判定：输出契约字段 + 界面用的等级/文案 */
@@ -3441,6 +3566,11 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
     }
 
     var rt = rotRuntimeOf(w, now, params.tFullHours.value);
+    if (rt.assumed){
+      params.confidenceScale = 0.7;
+      params.warnings = (params.warnings || []).slice();
+      params.warnings.push("首次使用按 60% 电量估算，置信度已打 7 折；建议先点「上满链」");
+    }
     var st;
     try {
       st = PR.step(PR.createRuntimeState(rt), params, null, now);
@@ -3456,7 +3586,11 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
 
     /* 没有佩戴记录 → 不做预测 */
     var hasRecord = (rot.current === w) || (rotLastOf(w, "to") != null);
-    if (!hasRecord){
+    /* 首次使用（无历史但按 60% 假设起算）仍给一个保守估算，而不是只显示「未记录」 */
+    if (!hasRecord && rt.assumed && st.offWristAtMs == null){
+      st.offWristAtMs = now;
+    }
+    if (!hasRecord && !rt.assumed){
       return { disabled: false, result: null, spec: params.tFullHours,
                level: "unknown", levelText: "未记录", remainingH: null, runOutAt: null,
                p10: null, p90: null, confidence: null, warnings: params.warnings || [],
@@ -3503,20 +3637,28 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
     holder.className = "rot-power";
     holder.innerHTML =
       '<div class="rot-spec"><span data-spec>—</span>' +
+        '<button type="button" class="rot-spec-btn anchor" data-anchor="' + w + '">上满链</button>' +
         '<button type="button" class="rot-spec-btn" data-open="' + w + '">参数</button></div>' +
       '<div class="rot-judge" data-judge data-level="unknown">' +
         '<div class="rot-jrow"><span>预计停走</span><b data-runout>—</b></div>' +
         '<div class="rot-jrow"><span>可能区间</span><b data-range>—</b></div>' +
         '<div class="rot-jrow"><span>判定</span><b data-level-text>—</b><em data-conf></em></div>' +
         '<p data-advice>—</p>' +
+        '<p class="rot-trend" data-trend></p>' +
         '<p class="rot-warn" data-warn hidden></p>' +
       '</div>' +
       '<form class="rot-form" data-form="' + w + '" hidden novalidate>' +
-        '<label><span>品牌</span><input type="text" name="brand" placeholder="如 Hamilton / 精工"></label>' +
-        '<label><span>型号</span><input type="text" name="model" placeholder="如 Murph 38 / SPB453J1"></label>' +
-        '<label><span>系列</span><input type="text" name="series" placeholder="可选，如 Prospex"></label>' +
-        '<label><span>机芯</span><input type="text" name="caliber" placeholder="可选，如 H-10 / 6R55"></label>' +
+        '<label class="pick"><span>品牌</span><select name="brandSel"></select></label>' +
+        '<label class="pick"><span>型号</span><select name="modelSel"></select></label>' +
+        '<label class="pick"><span>机芯</span><input type="text" name="caliberView" readonly placeholder="随型号自动带出"></label>' +
+        '<div class="manual-row" hidden>' +
+          '<label><span>品牌</span><input type="text" name="brand" placeholder="库中没有时手填"></label>' +
+          '<label><span>型号</span><input type="text" name="model" placeholder="如 SPB453J1"></label>' +
+          '<label><span>系列</span><input type="text" name="series" placeholder="可选"></label>' +
+          '<label><span>机芯</span><input type="text" name="caliber" placeholder="可选"></label>' +
+        '</div>' +
         '<label><span>动力储备</span><input type="number" name="reserve" min="1" max="1000" step="0.5" placeholder="小时"><i>小时</i></label>' +
+        '<label class="chk"><input type="checkbox" name="manualMode">库中没有这款？手动输入</label>' +
         '<div class="err" data-err hidden></div>' +
         '<div class="acts">' +
           '<button type="submit">保存</button>' +
@@ -3528,6 +3670,79 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
     card.insertBefore(holder, btn);
   }
 
+  /* ---- 手表库下拉：品牌 → 型号 → 自动带出机芯与续航 ---- */
+  var ROT_DB = (window.WATCH_DB_JSON && window.WATCH_DB_JSON.brands) || [];
+
+  function rotEsc(v){
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function rotFindBrand(name){
+    var n = PR.normalize(name || "");
+    if (!n) return null;
+    for (var i = 0; i < ROT_DB.length; i++){
+      var b = ROT_DB[i];
+      if (PR.normalize(b.brand) === n) return b;
+      var al = b.aliases || [];
+      for (var k = 0; k < al.length; k++){ if (PR.normalize(al[k]) === n) return b; }
+    }
+    return null;
+  }
+
+  function rotFindModelRec(be, model){
+    if (!be) return null;
+    var n = PR.normalize(model || "");
+    if (!n) return null;
+    for (var i = 0; i < be.models.length; i++){
+      var m = be.models[i];
+      if (PR.normalize(m.model) === n) return m;
+      var al = m.aliases || [];
+      for (var k = 0; k < al.length; k++){ if (PR.normalize(al[k]) === n) return m; }
+    }
+    return null;
+  }
+
+  function rotFillBrandOptions(form){
+    var html = '<option value="">选择品牌</option>';
+    ROT_DB.slice().sort(function(a, b){ return a.brand.localeCompare(b.brand); }).forEach(function(b){
+      html += '<option value="' + rotEsc(b.brand) + '">' + rotEsc(b.brand) +
+              (b.aliases && b.aliases[0] ? "（" + rotEsc(b.aliases[0]) + "）" : "") + '</option>';
+    });
+    form.brandSel.innerHTML = html;
+  }
+
+  function rotFillModelOptions(form, be, selected){
+    if (!be){ form.modelSel.innerHTML = '<option value="">先选品牌</option>'; return; }
+    var html = '<option value="">选择型号</option>';
+    be.models.forEach(function(m){
+      html += '<option value="' + rotEsc(m.model) + '">' + rotEsc(m.model) +
+              (m.series ? " · " + rotEsc(m.series) : "") + '</option>';
+    });
+    form.modelSel.innerHTML = html;
+    if (selected) form.modelSel.value = selected;
+  }
+
+  function rotToggleManual(form, on){
+    var row = form.querySelector(".manual-row");
+    if (row) row.hidden = !on;
+    form.querySelectorAll(".pick").forEach(function(el){ el.hidden = on; });
+  }
+
+  /* 选中型号 → 回填机芯与标称续航 */
+  function rotApplyPick(form){
+    var be = rotFindBrand(form.brandSel.value);
+    var me = rotFindModelRec(be, form.modelSel.value);
+    form.caliberView.value = me && me.caliber ? me.caliber : "";
+    if (!be || !me) return;
+    form.brand.value = be.brand;
+    form.model.value = me.model;
+    if (form.series) form.series.value = me.series || "";
+    if (form.caliber) form.caliber.value = me.caliber || "";
+    form.reserve.dataset.dirty = "0";
+    form.reserve.value = (me.hasMainspring === false) ? "" : me.tFullHours;
+  }
+
   function rotFillForm(w){
     var card = document.querySelector('.rot-card[data-w="' + w + '"]');
     var form = card && card.querySelector('.rot-form');
@@ -3537,6 +3752,26 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
     form.model.value = sp.model || "";
     if (form.series) form.series.value = sp.series || "";
     if (form.caliber) form.caliber.value = sp.caliber || "";
+
+    /* 能从库里认出品牌 → 用下拉；否则切到手动输入 */
+    if (form.brandSel){
+      rotFillBrandOptions(form);
+      var be = rotFindBrand(sp.brand);
+      if (be){
+        form.manualMode.checked = false;
+        rotToggleManual(form, false);
+        form.brandSel.value = be.brand;
+        var me = rotFindModelRec(be, sp.model);
+        rotFillModelOptions(form, be, me ? me.model : "");
+        form.caliberView.value = me && me.caliber ? me.caliber : "";
+      } else {
+        form.manualMode.checked = true;
+        rotToggleManual(form, true);
+        form.brandSel.value = "";
+        rotFillModelOptions(form, null, "");
+        form.caliberView.value = "";
+      }
+    }
 
     var p = PR.resolveProfile(rotProfileOf(w), null, WATCH_REPO);
     var autoVal = p.disabled ? "" : String(p.tFullHours.value);
@@ -3568,10 +3803,35 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
       }
       fields.forEach(function(el){ if (el) el.addEventListener("input", refresh); });
       reserve.addEventListener("input", function(){ reserve.dataset.dirty = "1"; });
+
+      if (form.brandSel){
+        form.brandSel.addEventListener("change", function(){
+          var be = rotFindBrand(form.brandSel.value);
+          rotFillModelOptions(form, be, "");
+          form.caliberView.value = "";
+          /* 只有一个型号的品牌，直接选上 */
+          if (be && be.models.length === 1){
+            form.modelSel.value = be.models[0].model;
+            rotApplyPick(form);
+          }
+        });
+        form.modelSel.addEventListener("change", function(){ rotApplyPick(form); });
+        if (form.manualMode){
+          form.manualMode.addEventListener("change", function(){
+            rotToggleManual(form, form.manualMode.checked);
+          });
+        }
+      }
     });
   }
 
   function rotSaveForm(w, form){
+    var errBox = form.querySelector("[data-err]");
+    if (form.manualMode && !form.manualMode.checked && form.modelSel && !form.modelSel.value){
+      errBox.textContent = "请先选择品牌和型号；库里没有就勾选「手动输入」";
+      errBox.hidden = false;
+      return;
+    }
     var brand = form.brand.value.trim();
     var model = form.model.value.trim();
     var series = form.series ? form.series.value.trim() : "";
@@ -3607,20 +3867,20 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
       rotSay("已手动设定动力储备：" + num + " 小时（优先于自动匹配）");
     }
 
-    /* 参数变更 → 按新的满链时长重算 SOC（物理佩戴状态不变） */
-    var value = sp.manual ? sp.manualReserveH : autoVal;
+    /* 参数变更 → 先用旧参数结算到此刻，再保留累积的 SOC 比例（只换容量） */
     var nowTs = trueNow();
-    if (!rot.rt) rot.rt = {};
-    var prevRt = rot.rt[w] || { soc: 1, variance: 0 };
-    var offAt = rotLastOf(w, "to");
-    var soc = isFinite(prevRt.soc) ? prevRt.soc : 1;
-    if (rot.current !== w && offAt != null && isFinite(value) && value > 0){
-      soc = Math.max(0, Math.min(1, 1 - (nowTs - offAt) / (value * 3600e3)));
-    }
-    rot.rt[w] = { soc: soc, variance: 1e-4,
-      wearState: rot.current === w ? "ON_WRIST" : "OFF_WRIST",
-      offWristAtMs: rot.current === w ? null : offAt,
-      lastUpdateAtMs: nowTs, lastAnchorAtMs: nowTs };
+    var wornNow = rot.current === w;
+    try { rotSettle(w, nowTs, wornNow ? "ON_WRIST" : "OFF_WRIST"); } catch (e) {}
+    var prevRt = (rot.rt && rot.rt[w]) || { soc: 1, variance: 0 };
+    rot.rt[w] = {
+      assumed: !!prevRt.assumed,
+      soc: isFinite(prevRt.soc) ? prevRt.soc : 1,
+      variance: (isFinite(prevRt.variance) ? prevRt.variance : 0) + 1e-4,
+      wearState: wornNow ? "ON_WRIST" : "OFF_WRIST",
+      offWristAtMs: wornNow ? null : rotLastOf(w, "to"),
+      lastUpdateAtMs: nowTs,
+      lastAnchorAtMs: prevRt.lastAnchorAtMs != null ? prevRt.lastAnchorAtMs : nowTs
+    };
 
     rotSave(); rotOpenForm(w, false); rotRender();
   }
@@ -3677,6 +3937,8 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
     rotRoot.addEventListener("click", function(e){
       var target = e.target;
       if (!target || !target.closest) return;
+      var anchorBtn = target.closest("[data-anchor]");
+      if (anchorBtn){ rotAnchor(anchorBtn.getAttribute("data-anchor")); return; }
       var openBtn = target.closest("[data-open]");
       if (openBtn){ rotOpenForm(openBtn.getAttribute("data-open"), true); return; }
       var cancelBtn = target.closest("[data-cancel]");
@@ -3714,6 +3976,23 @@ window.WATCH_DB_JSON = {"schemaVersion":1,"updatedAt":"2026-12-07","note":"动�
     rotRender();
     rotBindFormLive();
     setInterval(rotRender, 1000);
+
+    /* 每分钟把 SOC 落盘：避免长时间开着页面却未摘戴时，重新打开按整段佩戴补算 */
+    setInterval(function(){
+      if (!rot.rt) return;
+      var nowTs = trueNow(), dirty = false;
+      ["A", "B"].forEach(function(w){
+        if (!rot.rt[w] || !isFinite(rot.rt[w].soc)) return;
+        try {
+          var params = PR.resolveProfile(rotProfileOf(w), rotOverrideOf(w), WATCH_REPO);
+          if (params.disabled) return;
+          var st = PR.step(PR.createRuntimeState(rot.rt[w]), params, null, nowTs);
+          rotPersistRuntime(w, st);
+          dirty = true;
+        } catch (e) {}
+      });
+      if (dirty) rotSave();
+    }, 60000);
   }
 
 })();

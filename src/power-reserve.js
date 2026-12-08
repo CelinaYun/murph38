@@ -13,9 +13,11 @@
 
   /* ---------------------------------------------------------------- 常量 */
   var CONST = {
-    K_WIND_BASE: 0.10,          // 佩戴时基础上链速率 SOC/小时
+    /* 充能按「每佩戴 1 小时换回多少小时续航」表达，与机芯容量无关：
+       文献实测 10 小时佩戴 ≈ 18–36 小时续航（滚珠轴承高、销钉轴套低） */
+    K_HOURS: { SEDENTARY: 1.5, DAILY: 2.5, SPORT: 3.5 },
     Q_PER_HOUR: 1.67e-5,        // 过程噪声（约 2%/天）
-    ACTIVITY: { SEDENTARY: 0.30, DAILY: 1.00, SPORT: 2.00 },
+    ACTIVITY: { SEDENTARY: 0.30, DAILY: 1.00, SPORT: 2.00 },   // 仅用于分类，速率见 K_HOURS
     ACCEL_SEDENTARY_MAX: 0.5,
     ACCEL_SPORT_MIN: 2.0,
     OFF_WRIST_MS: 5 * 60 * 1000,   // 连续无接触 5 分钟 → 摘下
@@ -32,6 +34,7 @@
     ],
     VERDICT: { AMPLE: 48, NOTICE: 24, CRITICAL: 6 },
     CONFIDENCE_FLOOR: 0.4,
+    ACCURACY_FLOOR_H: 8,        /* 低于这个剩余时长，走时精度已不可用 */
     RETICK_SOC: 0.35,              // 停走后恢复走时 → 保守锚定
     CATEGORY_DEFAULT: { AUTO: 40, MANUAL: 38 },
     WEIGHT: { MANUAL: 1.0, MODEL: 1.0, SERIES: 0.85, BRAND: 0.70, CATEGORY: 0.50 },
@@ -50,7 +53,11 @@
   var BRAND_ALIAS = {
     "精工": "seiko", "汉米尔顿": "hamilton", "雪铁纳": "certina", "浪琴": "longines",
     "帝舵": "tudor", "劳力士": "rolex", "欧米茄": "omega", "天梭": "tissot",
-    "美度": "mido", "豪利时": "oris", "诺莫斯": "nomos", "上海": "shanghai", "苹果": "apple"
+    "美度": "mido", "豪利时": "oris", "诺莫斯": "nomos", "上海": "shanghai", "苹果": "apple",
+    "海鸥": "seagull", "东方双狮": "orient", "东方牌": "vostok", "沛纳海": "panerai",
+    "万国": "iwc", "雷达": "rado", "荣汉斯": "junghans", "百年灵": "breitling",
+    "泰格豪雅": "tag heuer", "依塔": "eta", "塞利塔": "sellita", "卡西欧": "casio",
+    "美优达": "miyota", "西铁城美优达": "miyota", "索普罗德": "soprod"
   };
 
   function normalize(s) {
@@ -400,7 +407,7 @@
       lastUpdateAtMs: opts.lastUpdateAtMs != null ? opts.lastUpdateAtMs : 0,
       lastAnchorAtMs: opts.lastAnchorAtMs != null ? opts.lastAnchorAtMs : null,
       wornSecondsSinceAnchor: opts.wornSecondsSinceAnchor || 0,
-      accelRms: isNum(opts.accelRms) ? opts.accelRms : 0,
+      accelRms: isNum(opts.accelRms) ? opts.accelRms : 1.0,   /* 无传感器：按日常活动 */
       overflow: false
     };
   }
@@ -410,6 +417,14 @@
     if (accelRms < CONST.ACCEL_SEDENTARY_MAX) return CONST.ACTIVITY.SEDENTARY;
     if (accelRms > CONST.ACCEL_SPORT_MIN) return CONST.ACTIVITY.SPORT;
     return CONST.ACTIVITY.DAILY;
+  }
+
+  /* 加速度 → 每佩戴 1 小时补回的续航小时 */
+  function activityHours(accelRms) {
+    if (!isNum(accelRms)) return CONST.K_HOURS.DAILY;
+    if (accelRms < CONST.ACCEL_SEDENTARY_MAX) return CONST.K_HOURS.SEDENTARY;
+    if (accelRms > CONST.ACCEL_SPORT_MIN) return CONST.K_HOURS.SPORT;
+    return CONST.K_HOURS.DAILY;
   }
 
   function observationR(type) {
@@ -433,8 +448,9 @@
     /* A3 递推 */
     var dSoc = 0;
     if (state.wearState === "ON_WRIST") {
-      var gainRate = params.windingType === "MANUAL" ? 0 : CONST.K_WIND_BASE * activityFactor(state.accelRms);
-      dSoc = gainRate * dt;
+      /* 手动表不靠佩戴充能；自动表按活动档给「续航小时/佩戴小时」 */
+      var kHours = params.windingType === "MANUAL" ? 0 : activityHours(state.accelRms);
+      dSoc = (kHours > 0 && tFull > 0) ? (kHours / tFull) * dt : 0;
       out.wornSecondsSinceAnchor = state.wornSecondsSinceAnchor + dt * 3600;
     } else {
       dSoc = tFull > 0 ? -dt / tFull : 0;
@@ -513,13 +529,21 @@
     var p90 = remainingAt(state.soc + CONST.Z80 * sigma, tFull, kappa);
 
     var weight = params.tFullHours.weight;
-    var confidence = clamp(1 - sigma / 0.25, 0, 1) * weight;
+    var scale = isNum(params.confidenceScale) ? params.confidenceScale : 1;
+    var confidence = clamp(1 - sigma / 0.25, 0, 1) * weight * scale;
     var verdict = verdictOf(p50, state.wearState, confidence);
 
     var stopAtMs = opts.nowMs != null ? opts.nowMs + p50 * 3600000 : null;
     var text = buildText(p50, stopAtMs, verdict, opts.formatStop);
 
     var warnings = (params.warnings || []).slice();
+
+    /* 尾段：力矩不足时表还在走，但走时精度已经不能看了（实测末段日差可达 ±30s） */
+    var precision = "normal";
+    if (state.wearState !== "ON_WRIST" && p50 > 0 && p50 <= CONST.ACCURACY_FLOOR_H) {
+      precision = "degraded";
+      warnings.unshift("摆幅已不足，走时精度明显下降（可能日差 ±30 秒），这段时间只作计时参考");
+    }
     if (state.lastAnchorAtMs != null && opts.nowMs != null &&
         (opts.nowMs - state.lastAnchorAtMs) / 3600000 > CONST.STALE_ANCHOR_H) {
       warnings.push("已超过 " + CONST.STALE_ANCHOR_H + " 小时没有校准，估算区间变宽");
@@ -531,6 +555,7 @@
       remaining: { p50Hours: p50, p10Hours: p10, p90Hours: p90, p50StopAtMs: stopAtMs },
       confidence: confidence,
       verdict: verdict,
+      precision: precision,
       text: text,
       params: {
         tFullHours: {
@@ -545,6 +570,7 @@
       overrides: (params.overrides || []).slice(),
       assumptions: [
         "摘下期间未佩戴、未上链",
+        "未接加速度传感器，充能按日常活动强度（每戴 1 小时补 2.5 小时续航）估算",
         "擒纵功率近似恒定，剩余能量随时间线性下降",
         "环境温度 20–25°C"
       ],
@@ -592,6 +618,7 @@
     estimate: estimate,
     estimateOnOffWrist: estimateOnOffWrist,
     kappaOf: kappaOf,
-    activityFactor: activityFactor
+    activityFactor: activityFactor,
+    activityHours: activityHours
   };
 });
