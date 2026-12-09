@@ -1342,48 +1342,74 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
   .controls{text-align:center}
   .controls .sel{justify-content:center;text-align:center}
 
-  /* ============ 手机横屏：左钟右图（放大版） ============ */
+
+  /* ============ 横屏：圆形表盘 + 数字时钟 ============ */
+  .land-clock{display:none}
+
   @media (orientation: landscape) and (max-height: 620px){
     .layout{
-      grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);
-      gap:12px;padding:0;align-items:start;
+      grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+      gap:14px;padding:0;align-items:center;align-content:center;
+      min-height:100dvh;
       padding-left:max(10px, env(safe-area-inset-left));
       padding-right:max(10px, env(safe-area-inset-right));
     }
-    .col-left{position:static;gap:8px;padding-top:2px}
-    .col-right{gap:9px;padding-top:2px}
 
-    /* 横屏空间宝贵：收起品牌字标 */
-    .brandlogo,.modeline{display:none}
+    /* 左栏：只留圆形表盘，去掉表链与外壳 */
+    .col-left{position:static;gap:0;padding:0;justify-content:center}
+    .brandlogo,.modeline,.col-left .timebox,.col-left .spec{display:none}
+    .col-left .watch-zone{margin:0;display:flex;justify-content:center;align-items:center}
+    .col-left .tilt{transform:none !important;perspective:none}
+    .col-left .watch-zone .stack{
+      width:min(64vh, 256px);aspect-ratio:1/1;border-radius:50%;
+      overflow:hidden;background:#05080f;
+      box-shadow:0 0 0 1px rgba(255,255,255,.12), 0 18px 44px rgba(0,0,0,.6);
+    }
+    .col-left .watch-zone .stack::after{display:none}
+    /* 表盘在图中的实测：中心 (559,862)，直径 683（图 1120×1800）
+       让表盘直径 = 容器 92%，表壳完整落在圆内，表链被圆裁掉 */
+    .col-left #face,.col-left #overlay{
+      position:absolute;left:50%;top:50%;
+      width:calc(100% * (1120 / 683) * .82);
+      height:auto;aspect-ratio:1120/1800;max-width:none;
+      transform:translate(-50%,-50%) translateY(2.1%);
+      transform-origin:center;
+    }
+    .col-left #face{filter:drop-shadow(0 4px 14px rgba(0,0,0,.45))}
 
-    /* 手表放大到接近整列高度 */
-    .col-left .watch-zone{margin:-6px 0 0}
-    .col-left .watch-zone .stack{width:min(calc(58vh * .6222), 182px)}
-    .col-left .timebox{margin-top:4px;padding:10px 12px}
-    .col-left .timebox .big{font-size:clamp(28px, 9.6vh, 42px);letter-spacing:.07em}
-    .col-left .timebox #zoneLine{display:none}
-    .col-left .timebox .sub{font-size:10.5px;letter-spacing:.1em;margin-top:2px}
+    /* 右栏：数字时钟为主 */
+    .col-right{gap:10px;padding:0}
+    .land-clock{
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:3px;padding:10px 14px;border-radius:16px;
+      background:linear-gradient(180deg, rgba(16,26,44,.92), rgba(8,14,24,.86));
+      border:1px solid rgba(255,255,255,.12);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 10px 30px rgba(0,0,0,.35);
+    }
+    .lc-time{
+      font-family:var(--mono);font-size:clamp(42px, 11.4vh, 64px);
+      line-height:1;letter-spacing:.04em;color:#eef5ff;
+      font-variant-numeric:tabular-nums;
+      text-shadow:0 0 24px rgba(120,170,255,.25);
+    }
+    .lc-date{font-size:12px;letter-spacing:.08em;color:rgba(196,214,236,.92)}
+    .lc-zone{font-size:11px;letter-spacing:.1em;color:rgba(150,178,208,.8)}
 
-    /* 地图放大 */
-    .col-right .mapzone{margin:0}
-    .col-right .mapzone svg,.col-right .mapzone canvas{width:100%;max-height:50vh}
-    .mapzone .mapcap{margin-bottom:6px;font-size:11px}
-    .mapwrap .city .lbl{font-size:15px;letter-spacing:.04em}
-    .mapwrap .city .core{transform:scale(1.15);transform-origin:center}
-    .mapwrap .city.cosmic .lbl{font-size:15px}
+    /* 地图只留城市切换，图形隐藏 */
+    .col-right .mapcap,.col-right .mapwrap{display:none}
+    .col-right .mapzone{background:none;border:none;box-shadow:none;padding:0;margin:0}
+    #mapLegend{gap:5px;justify-content:center}
+    #mapLegend .citybtn{font-size:11px;padding:5px 9px}
+    #mapLegend .citybtn.cosmic, #mapLegend .cosmic-btn{display:none}
 
-    /* 字号整体上调 */
-    #mapLegend{gap:6px}
-    #mapLegend .citybtn{font-size:11px;padding:5px 10px;letter-spacing:.02em}
-    .col-right .locbox{margin-top:8px;row-gap:5px;font-size:12px;gap:0 10px}
-    .col-right .locbox span{margin-left:10px}
-    .col-right .panel{padding:12px 14px}
-    .col-right .panel .syncbox{gap:6px;padding-top:10px;border-radius:14px}
-    .syncbox .chip{font-size:11px;letter-spacing:.1em;padding:6px 12px}
-    .syncbox .syncDetail{font-size:10px;line-height:1.75}
-    #resync{margin-top:2px;font-size:10.5px;padding:7px 18px}
-    .controls{gap:8px;padding-top:10px}
-    .controls button,.controls .sel{font-size:10.5px;padding:7px 12px}
+    .col-right .locbox{display:none}
+    .col-right .panel{padding:0;background:none;border:none;box-shadow:none}
+    .morse{display:none}
+    .col-right .panel{padding:10px 12px;display:block}
+    .col-right .panel .syncbox{display:none}
+    .controls{gap:8px;padding-top:0;border-top:0}
+    #btnSound,.controls .sel{display:none}
+    .controls button,.controls .sel{font-size:11.5px;padding:8px 14px}
   }
 </style>
 </head>
@@ -1466,6 +1492,12 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
     </aside>
 
     <div class="col-right">
+    <div class="land-clock" id="landClock">
+      <div class="lc-time" id="lcTime">--:--:--</div>
+      <div class="lc-date" id="lcDate">正在校准…</div>
+      <div class="lc-zone" id="lcZone">中国 · 北京</div>
+    </div>
+
 <section class="mapzone" id="mapzone">
     <div class="mapcap">
       <h2>世界时区</h2>
@@ -2687,6 +2719,7 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
     var cn = t.d.getUTCFullYear()+"年"+(t.d.getUTCMonth()+1)+"月"+t.d.getUTCDate()+"日 "+WD[t.d.getUTCDay()];
     var zone = activeCity.name + " " + fmtOffset(tzOffsetMinutes(trueNow(), activeCity.tz));
     dateLine.innerHTML = '<span class="nowrap">' + cn + '</span> · <span class="nowrap">' + zone + '</span>';
+    if (lcDate) lcDate.textContent = cn + ' · ' + zone;
   }
 
   /* ================================================================
@@ -2778,6 +2811,7 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
 
   var eureka = null, catchup = false;
   var bigTime = document.getElementById("bigTime"),
+    lcTime = document.getElementById("lcTime"), lcDate = document.getElementById("lcDate"), lcZone = document.getElementById("lcZone"),
       dateLine = document.getElementById("dateLine");
 
   function spring(target, dt, k, c){
@@ -2857,6 +2891,7 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
       lastSec = Math.floor(secF);
       if (soundOn && secMode !== "sweep") tickSound(true);
       bigTime.textContent = pad(t.h)+":"+pad(t.m)+":"+pad(t.s);
+      if (lcTime) lcTime.textContent = bigTime.textContent;
     }
     if (t.m !== lastMin){
       lastMin = t.m;
@@ -3091,6 +3126,7 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
     if (locTz) locTz.textContent = activeCity.tz;
     if (locOff) locOff.textContent = fmtOffset(offMin);
     if (zoneLine) zoneLine.textContent = label + " · " + activeCity.tz;
+    if (lcZone) lcZone.textContent = label + " · " + activeCity.tz;
     if (locDay && t){
       var night = (t.h < 6 || t.h >= 18);
       locDay.textContent = night ? "夜" : "昼";
@@ -3522,6 +3558,7 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
   hp.p = ((t0.h%12) + t0.m/60 + t0.ms/3600e3) * 30;
   mp.p = (t0.m + t0.ms/60e3) * 6;
   bigTime.textContent = pad(t0.h)+":"+pad(t0.m)+":"+pad(t0.s);
+      if (lcTime) lcTime.textContent = bigTime.textContent;
   setDateLine(t0);
   updateLocUI(t0);
   requestAnimationFrame(frame);
