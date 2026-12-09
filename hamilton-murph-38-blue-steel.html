@@ -1260,9 +1260,6 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
   .mv-head em{margin-left:auto;font-style:normal;color:rgba(150,215,180,.95);letter-spacing:.02em}
   @keyframes mvSwing{from{transform:rotate(calc(var(--amp,100deg) * -1))}to{transform:rotate(var(--amp,100deg))}}
   @keyframes mvBreath{from{transform:scale(.93)}to{transform:scale(1.07)}}
-    animation-duration:calc(var(--swing,.1667s) * 4)
-  }
-
   @media (prefers-reduced-motion: reduce){
     .balance,.hairspring{animation:none}
   }
@@ -1333,6 +1330,8 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
   .land-clock{display:none}
 
   @media (orientation: landscape) and (max-height: 620px){
+    body.citynight{padding-top:0 !important}
+    main{padding-top:0 !important;margin-top:0 !important}
     .layout{
       grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
       gap:14px;padding:0;align-items:center;align-content:center;
@@ -1342,12 +1341,12 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
     }
 
     /* 左栏：只留圆形表盘，去掉表链与外壳 */
-    .col-left{position:static;gap:0;padding:0;justify-content:center}
+    .col-left{position:static;gap:0;padding:0;justify-content:center;align-items:center}
     .brandlogo,.modeline,.col-left .timebox,.col-left .spec{display:none}
     .col-left .watch-zone{margin:0;display:flex;justify-content:center;align-items:center}
     .col-left .tilt{transform:none !important;perspective:none}
     .col-left .watch-zone .stack{
-      width:min(64vh, 256px);aspect-ratio:1/1;border-radius:50%;
+      width:min(82vh, 320px);aspect-ratio:1/1;border-radius:50%;
       overflow:hidden;background:#05080f;
       box-shadow:0 0 0 1px rgba(255,255,255,.12), 0 18px 44px rgba(0,0,0,.6);
     }
@@ -1367,29 +1366,52 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
     .col-right{gap:10px;padding:0}
     .land-clock{
       display:flex;flex-direction:column;align-items:center;justify-content:center;
-      gap:3px;padding:10px 14px;border-radius:16px;
+      width:100%;gap:6px;padding:14px 16px;border-radius:18px;
       background:linear-gradient(180deg, rgba(16,26,44,.92), rgba(8,14,24,.86));
       border:1px solid rgba(255,255,255,.12);
       box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 10px 30px rgba(0,0,0,.35);
     }
     .lc-time{
-      font-family:var(--mono);font-size:clamp(42px, 11.4vh, 64px);
-      line-height:1;letter-spacing:.04em;color:#eef5ff;
+      display:flex;align-items:center;gap:3px;
+      font-family:var(--mono);font-size:clamp(54px, min(21vh, 10.1vw), 112px);
+      line-height:1;letter-spacing:0;color:#eef5ff;
       font-variant-numeric:tabular-nums;
-      text-shadow:0 0 24px rgba(120,170,255,.25);
+      text-shadow:0 0 22px rgba(120,170,255,.22);
     }
-    .lc-date{font-size:12px;letter-spacing:.08em;color:rgba(196,214,236,.92)}
-    .lc-zone{font-size:11px;letter-spacing:.1em;color:rgba(150,178,208,.8)}
+    .lc-time .fd{
+      position:relative;display:block;
+      width:.66em;height:1.06em;overflow:hidden;
+      border-radius:5px;background:rgba(255,255,255,.045);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.10);
+      perspective:420px;
+    }
+    .lc-time .fd b,.lc-time .fd i{
+      position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+      font-weight:400;font-style:normal;backface-visibility:hidden;
+    }
+    .lc-time .fd i{
+      transform-origin:50% 100%;opacity:0;border-radius:5px;
+      background:linear-gradient(180deg, rgba(30,46,72,.96), rgba(16,26,44,.96));
+      box-shadow:inset 0 -1px 0 rgba(255,255,255,.12);
+    }
+    .lc-time .fd.tick i{opacity:1;animation:flipDown .22s cubic-bezier(.36,.07,.19,.97) forwards}
+    @keyframes flipDown{
+      0%{transform:rotateX(0deg)}
+      100%{transform:rotateX(-89deg)}
+    }
+    .lc-time .sep{color:rgba(190,210,235,.55);padding:0 .02em}
+    .lc-date{font-size:clamp(12px, 3.3vh, 15px);letter-spacing:.08em;color:rgba(196,214,236,.92)}
+    .lc-zone{font-size:clamp(11px, 3vh, 13.5px);letter-spacing:.1em;color:rgba(150,178,208,.8)}
 
-    /* 地图只留城市切换，图形隐藏 */
-    .col-right .mapcap,.col-right .mapwrap{display:none}
-    .col-right .mapzone{background:none;border:none;box-shadow:none;padding:0;margin:0}
-    #mapLegend{gap:5px;justify-content:center}
-    #mapLegend .citybtn{font-size:11px;padding:5px 9px}
-    #mapLegend .citybtn.cosmic, #mapLegend .cosmic-btn{display:none}
+    /* 右栏只保留数字时钟：时区城市、地图、彩蛋全部隐藏 */
+    .col-right .mapzone{display:none}
+    #btnEureka{display:none}
+    .col-right .col-right{gap:0}
 
     .col-right .locbox{display:none}
-    .col-right .panel{padding:0;background:none;border:none;box-shadow:none}
+    .col-right .panel{padding:0 !important;background:transparent !important;border:0 !important;box-shadow:none !important;border-radius:0}
+    .col-right .panel::before,.col-right .panel::after{content:none !important}
+    .col-right .controls{background:transparent !important;border-top:0 !important}
     .morse{display:none}
     .col-right .panel{padding:10px 12px;display:block}
     .col-right .panel .syncbox{display:none}
@@ -1479,7 +1501,7 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
 
     <div class="col-right">
     <div class="land-clock" id="landClock">
-      <div class="lc-time" id="lcTime">--:--:--</div>
+      <div class="lc-time" id="lcTime" aria-label="数字时钟"></div>
       <div class="lc-date" id="lcDate">正在校准…</div>
       <div class="lc-zone" id="lcZone">中国 · 北京</div>
     </div>
@@ -2725,6 +2747,53 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
   var hp = {p:0, v:0}, mp = {p:0, v:0};
   var handsSpring = false;
   var lastStep = -1, lastSec = -1, lastMin = -1;
+  /* ============ 横屏数字时钟：逐位翻页 ============ */
+  function buildLandClock(){
+    if (!lcTime || lcTime.children.length) return;
+    var html = "";
+    for (var i = 0; i < 8; i++){
+      html += (i === 2 || i === 5)
+        ? '<span class="sep">:</span>'
+        : '<span class="fd"><b>0</b><i>0</i></span>';
+    }
+    lcTime.innerHTML = html;
+  }
+
+  function setLandClock(str){
+    if (!lcTime) return;
+    buildLandClock();
+    var cells = lcTime.querySelectorAll(".fd b");
+    var k = 0;
+    for (var i = 0; i < str.length; i++){
+      var ch = str.charAt(i);
+      if (ch === ":") continue;
+      var b = cells[k];
+      if (!b) continue;
+      if (b.textContent !== ch){
+        var flap = b.parentNode.querySelector("i");
+        if (flap){
+          flap.textContent = b.textContent;
+          var node = b.parentNode;
+          node.classList.remove("tick");
+          void node.offsetWidth;          /* 强制回流，确保动画重放 */
+          node.classList.add("tick");
+          setTimeout(function(){ node.classList.remove("tick"); }, 240);
+        }
+        b.textContent = ch;
+      }
+      k++;
+    }
+  }
+
+  if (lcTime){
+    buildLandClock();
+    lcTime.addEventListener("animationend", function(e){
+      if (e.target && e.target.tagName === "I" && e.target.parentNode){
+        e.target.parentNode.classList.remove("tick");
+      }
+    });
+  }
+
   /* ============ 屏幕常亮：Wake Lock + 充电自动 ============ */
   var wakeLock = null, wakeWant = false, wakeBatt = null, wakeReady = false;
 
@@ -2877,7 +2946,7 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
       lastSec = Math.floor(secF);
       if (soundOn && secMode !== "sweep") tickSound(true);
       bigTime.textContent = pad(t.h)+":"+pad(t.m)+":"+pad(t.s);
-      if (lcTime) lcTime.textContent = bigTime.textContent;
+      if (lcTime) setLandClock(bigTime.textContent);
     }
     if (t.m !== lastMin){
       lastMin = t.m;
@@ -3544,7 +3613,7 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
   hp.p = ((t0.h%12) + t0.m/60 + t0.ms/3600e3) * 30;
   mp.p = (t0.m + t0.ms/60e3) * 6;
   bigTime.textContent = pad(t0.h)+":"+pad(t0.m)+":"+pad(t0.s);
-      if (lcTime) lcTime.textContent = bigTime.textContent;
+      if (lcTime) setLandClock(bigTime.textContent);
   setDateLine(t0);
   updateLocUI(t0);
   requestAnimationFrame(frame);
