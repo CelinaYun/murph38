@@ -1327,6 +1327,47 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
   #resync{align-self:center;margin-left:auto;margin-right:auto}
   .controls{text-align:center}
   .controls .sel{justify-content:center;text-align:center}
+
+  /* ============ 手机横屏：左钟右图（对齐桌面端） ============ */
+  @media (orientation: landscape) and (max-height: 600px){
+    .layout{
+      grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);
+      gap:16px;padding:0;align-items:start;
+      padding-left:max(10px, env(safe-area-inset-left));
+      padding-right:max(10px, env(safe-area-inset-right));
+    }
+    .col-left{position:static;gap:6px;padding-top:2px}
+    .col-right{gap:10px;padding-top:2px}
+
+    /* 横屏空间宝贵：品牌字标收起，只留表与时间 */
+    .brandlogo{margin:0;display:none}
+    .modeline{display:none}
+
+    .col-left .watch-zone{margin:0}
+    .col-left .watch-zone .stack{width:min(calc(38vh * .6222), 168px)}
+    .col-left .timebox{margin-top:2px;padding:6px 10px}
+    .col-left .timebox .big{font-size:clamp(18px, 6.4vh, 26px);letter-spacing:.08em}
+    .col-left .timebox .meta{font-size:8.5px}
+
+    .col-right .mapzone{margin:0}
+    .col-right .panel{padding:12px 14px}
+    .col-right .locbox{margin-top:8px;row-gap:4px;font-size:10.5px}
+    .col-right .panel .syncbox{gap:5px;padding-top:10px;border-radius:14px}
+    .syncbox .chip{font-size:10px;letter-spacing:.1em;padding:6px 12px}
+    .syncbox .syncDetail{font-size:8.5px;line-height:1.7}
+    #resync{margin-top:2px;font-size:9px;padding:6px 16px}
+    .controls{gap:8px;padding-top:10px}
+    .controls button, .controls .sel{font-size:9.5px;padding:6px 10px}
+
+    /* 城市按钮在横屏下收紧，避免占满整屏 */
+    #mapLegend .citybtn{font-size:8.5px;padding:3px 6px;letter-spacing:.02em}
+    #mapLegend{gap:4px}
+    .mapzone{margin-top:0}
+    .mapzone .mapcap{margin-bottom:4px}
+
+    /* 地图高度跟随可视区 */
+    .mapzone svg, .mapzone canvas{max-height:32vh}
+  }
 </style>
 </head>
 <body>
@@ -1519,6 +1560,7 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
         </select>
       </label>
       <button id="btnSound" title="开启 / 关闭机械滴答声">🔇 滴答</button>
+      <button id="btnWake" title="充电时保持屏幕常亮（iOS 需手动开启）">馃數 常亮</button>
     </div>
 
     <div class="morse" id="morseBox">
@@ -2647,6 +2689,76 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
   var hp = {p:0, v:0}, mp = {p:0, v:0};
   var handsSpring = false;
   var lastStep = -1, lastSec = -1, lastMin = -1;
+  /* ============ 屏幕常亮：Wake Lock + 充电自动 ============ */
+  var wakeLock = null, wakeWant = false, wakeBatt = null, wakeReady = false;
+
+  function wakeSupported(){ return !!(navigator.wakeLock && navigator.wakeLock.request); }
+
+  function wakePaint(){
+    var btn = document.getElementById("btnWake");
+    if (!btn) return;
+    if (!wakeSupported()){
+      btn.disabled = true;
+      btn.textContent = "☀ 常亮不可用";
+      btn.title = "当前浏览器不支持 Wake Lock（iOS 需 16.4+ 且为 HTTPS）";
+      return;
+    }
+    var on = !!wakeLock;
+    btn.classList.toggle("on", on);
+    btn.textContent = on ? "☀ 常亮中" : "☀ 常亮";
+    btn.title = on ? "屏幕保持常亮，点按关闭" : "点按开启，充电时自动保持常亮";
+  }
+
+  async function wakeAcquire(){
+    if (!wakeSupported() || !wakeWant || document.visibilityState !== "visible") return false;
+    try{
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", function(){ wakeLock = null; wakePaint(); });
+      wakePaint();
+      return true;
+    }catch(e){
+      wakeLock = null; wakePaint();
+      return false;
+    }
+  }
+
+  function wakeRelease(){
+    if (wakeLock){ try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+    wakePaint();
+  }
+
+  function wakeInit(){
+    wakePaint();
+    var btn = document.getElementById("btnWake");
+    if (!btn) return;
+    btn.addEventListener("click", function(){
+      wakeWant = !wakeWant;
+      try { localStorage.setItem("murph.wake", wakeWant ? "1" : "0"); } catch (e) {}
+      if (wakeWant) wakeAcquire(); else wakeRelease();
+    });
+    /* 充电时自动保持常亮：Android/Chrome 有电池 API，iOS 没有就只能手动 */
+    if (navigator.getBattery){
+      navigator.getBattery().then(function(b){
+        wakeBatt = b;
+        var sync = function(){
+          if (b.charging && !wakeLock && wakeWant) wakeAcquire();
+          if (!b.charging && wakeLock && !wakeWant) wakeRelease();
+        };
+        b.addEventListener("chargingchange", sync);
+        b.addEventListener("levelchange", sync);
+        sync();
+      }).catch(function(){});
+    }
+    document.addEventListener("visibilitychange", function(){
+      if (document.visibilityState === "visible" && wakeWant) wakeAcquire();
+    });
+    try { if (localStorage.getItem("murph.wake") === "1"){ wakeWant = true; wakeAcquire(); } } catch (e) {}
+  }
+
+  /* DOM 已就绪则立即初始化，否则等解析完成 */
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wakeInit);
+  else wakeInit();
+
   var eureka = null, catchup = false;
   var bigTime = document.getElementById("bigTime"),
       dateLine = document.getElementById("dateLine");
