@@ -1342,45 +1342,48 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
   .controls{text-align:center}
   .controls .sel{justify-content:center;text-align:center}
 
-  /* ============ 手机横屏：左钟右图（对齐桌面端） ============ */
-  @media (orientation: landscape) and (max-height: 600px){
+  /* ============ 手机横屏：左钟右图（放大版） ============ */
+  @media (orientation: landscape) and (max-height: 620px){
     .layout{
-      grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);
-      gap:16px;padding:0;align-items:start;
+      grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);
+      gap:12px;padding:0;align-items:start;
       padding-left:max(10px, env(safe-area-inset-left));
       padding-right:max(10px, env(safe-area-inset-right));
     }
-    .col-left{position:static;gap:6px;padding-top:2px}
-    .col-right{gap:10px;padding-top:2px}
+    .col-left{position:static;gap:8px;padding-top:2px}
+    .col-right{gap:9px;padding-top:2px}
 
-    /* 横屏空间宝贵：品牌字标收起，只留表与时间 */
-    .brandlogo{margin:0;display:none}
-    .modeline{display:none}
+    /* 横屏空间宝贵：收起品牌字标 */
+    .brandlogo,.modeline{display:none}
 
-    .col-left .watch-zone{margin:0}
-    .col-left .watch-zone .stack{width:min(calc(38vh * .6222), 168px)}
-    .col-left .timebox{margin-top:2px;padding:6px 10px}
-    .col-left .timebox .big{font-size:clamp(18px, 6.4vh, 26px);letter-spacing:.08em}
-    .col-left .timebox .meta{font-size:8.5px}
+    /* 手表放大到接近整列高度 */
+    .col-left .watch-zone{margin:-6px 0 0}
+    .col-left .watch-zone .stack{width:min(calc(58vh * .6222), 182px)}
+    .col-left .timebox{margin-top:4px;padding:10px 12px}
+    .col-left .timebox .big{font-size:clamp(28px, 9.6vh, 42px);letter-spacing:.07em}
+    .col-left .timebox #zoneLine{display:none}
+    .col-left .timebox .sub{font-size:10.5px;letter-spacing:.1em;margin-top:2px}
 
+    /* 地图放大 */
     .col-right .mapzone{margin:0}
+    .col-right .mapzone svg,.col-right .mapzone canvas{width:100%;max-height:50vh}
+    .mapzone .mapcap{margin-bottom:6px;font-size:11px}
+    .mapwrap .city .lbl{font-size:15px;letter-spacing:.04em}
+    .mapwrap .city .core{transform:scale(1.15);transform-origin:center}
+    .mapwrap .city.cosmic .lbl{font-size:15px}
+
+    /* 字号整体上调 */
+    #mapLegend{gap:6px}
+    #mapLegend .citybtn{font-size:11px;padding:5px 10px;letter-spacing:.02em}
+    .col-right .locbox{margin-top:8px;row-gap:5px;font-size:12px;gap:0 10px}
+    .col-right .locbox span{margin-left:10px}
     .col-right .panel{padding:12px 14px}
-    .col-right .locbox{margin-top:8px;row-gap:4px;font-size:10.5px}
-    .col-right .panel .syncbox{gap:5px;padding-top:10px;border-radius:14px}
-    .syncbox .chip{font-size:10px;letter-spacing:.1em;padding:6px 12px}
-    .syncbox .syncDetail{font-size:8.5px;line-height:1.7}
-    #resync{margin-top:2px;font-size:9px;padding:6px 16px}
+    .col-right .panel .syncbox{gap:6px;padding-top:10px;border-radius:14px}
+    .syncbox .chip{font-size:11px;letter-spacing:.1em;padding:6px 12px}
+    .syncbox .syncDetail{font-size:10px;line-height:1.75}
+    #resync{margin-top:2px;font-size:10.5px;padding:7px 18px}
     .controls{gap:8px;padding-top:10px}
-    .controls button, .controls .sel{font-size:9.5px;padding:6px 10px}
-
-    /* 城市按钮在横屏下收紧，避免占满整屏 */
-    #mapLegend .citybtn{font-size:8.5px;padding:3px 6px;letter-spacing:.02em}
-    #mapLegend{gap:4px}
-    .mapzone{margin-top:0}
-    .mapzone .mapcap{margin-bottom:4px}
-
-    /* 地图高度跟随可视区 */
-    .mapzone svg, .mapzone canvas{max-height:32vh}
+    .controls button,.controls .sel{font-size:10.5px;padding:7px 12px}
   }
 </style>
 </head>
