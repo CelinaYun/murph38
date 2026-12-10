@@ -1344,7 +1344,7 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
   .land-clock{display:none}
 
   @media (orientation: landscape) and (max-height: 620px){
-    body.citynight{padding-top:0 !important}
+    body{padding-top:0 !important;padding-bottom:0 !important}
     html,body.citynight{height:100%;overflow:hidden}
     main{padding-top:0 !important;margin-top:0 !important}
     .layout{
@@ -1361,7 +1361,7 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
     .col-left .watch-zone{margin:0;display:flex;justify-content:center;align-items:center}
     .col-left .tilt{transform:none !important;perspective:none}
     .col-left .watch-zone .stack{
-      width:min(82vh, 320px);aspect-ratio:1/1;border-radius:50%;
+      width:min(82vh, 320px, 100%);aspect-ratio:1/1;border-radius:50%;margin:0 auto;
       overflow:hidden;background:#05080f;
       box-shadow:0 0 0 1px rgba(255,255,255,.12), 0 18px 44px rgba(0,0,0,.6);
     }
