@@ -1453,6 +1453,27 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
 
   /* 地图离开视口时暂停其无限动画，回到视口再恢复（视觉无差异） */
   html.map-idle .mapwrap *{animation-play-state:paused !important}
+
+  /* ============ 横屏防烧屏（AOD 策略） ============ */
+  @media (orientation: landscape) and (max-height: 620px){
+    /* 像素微移：整块画面在 ±5px 内缓慢漂移 */
+    .layout{
+      transform:translate3d(var(--aod-x,0px), var(--aod-y,0px), 0);
+      transition:transform 3.2s ease-in-out;
+      will-change:transform;
+    }
+    /* 自动暗化：静置 2 分钟后整体降亮、去边框、收起次要信息 */
+    html.aod-dim .col-left #face{filter:brightness(.62) saturate(.9);transition:filter 1.4s ease}
+    html.aod-dim .col-left .watch-zone .stack{box-shadow:0 0 0 1px rgba(255,255,255,.05)}
+    html.aod-dim .land-clock{
+      background:rgba(10,16,28,.35);
+      border-color:transparent;box-shadow:none;
+    }
+    html.aod-dim .lc-time{color:rgba(226,238,255,.88)}
+    html.aod-dim .lc-date,html.aod-dim .lc-zone{opacity:.34}
+    html.aod-dim .controls{opacity:.2}
+    html.aod-dim .lc-date,html.aod-dim .lc-zone,html.aod-dim .controls{transition:opacity 1.6s ease}
+  }
 </style>
 </head>
 <body>
@@ -2827,6 +2848,54 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
       }
     });
   }
+
+  /* ============ 横屏防烧屏守卫 ============ */
+  (function aodGuard(){
+    var mq = window.matchMedia("(orientation: landscape) and (max-height: 620px)");
+    var shiftTimer = null, idleTimer = null, started = false;
+
+    function shift(){
+      if (!mq.matches) return;
+      /* 每次在 ±5px 内取新偏移，避免任何像素长时间固定点亮 */
+      var x = (Math.random() * 2 - 1) * 5;
+      var y = (Math.random() * 2 - 1) * 5;
+      document.documentElement.style.setProperty("--aod-x", x.toFixed(1) + "px");
+      document.documentElement.style.setProperty("--aod-y", y.toFixed(1) + "px");
+    }
+    function dimNow(){ document.documentElement.classList.add("aod-dim"); }
+    function wake(){
+      document.documentElement.classList.remove("aod-dim");
+      armIdle();
+    }
+    function armIdle(){
+      clearTimeout(idleTimer);
+      /* 常亮模式下更快进入暗化，减少长时间高亮 */
+      var wait = (typeof wakeWant !== "undefined" && wakeWant) ? 60000 : 120000;
+      idleTimer = setTimeout(dimNow, wait);
+    }
+    function start(){
+      if (started) return;
+      started = true;
+      shift();
+      shiftTimer = setInterval(shift, 45000);
+      armIdle();
+    }
+    function stop(){
+      started = false;
+      clearInterval(shiftTimer); clearTimeout(idleTimer);
+      document.documentElement.style.setProperty("--aod-x", "0px");
+      document.documentElement.style.setProperty("--aod-y", "0px");
+      document.documentElement.classList.remove("aod-dim");
+    }
+    ["pointerdown","touchstart","mousemove","keydown","wheel"].forEach(function(e){
+      addEventListener(e, wake, { passive: true });
+    });
+    if (mq.addEventListener) mq.addEventListener("change", function(){ mq.matches ? start() : stop(); });
+    if (mq.matches) start();
+
+    /* 调试/测试钩子 */
+    window.MurphAOD = { shift: shift, dim: dimNow, wake: wake };
+  })();
 
   /* 地图可见性：离屏暂停动画，省掉每帧 SVG 重排 */
   (function(){
