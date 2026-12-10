@@ -1448,17 +1448,7 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
       transition:transform 3.2s ease-in-out;
       will-change:transform;
     }
-    /* 自动暗化：静置 2 分钟后整体降亮、去边框、收起次要信息 */
-    html.aod-dim .col-left #face{filter:brightness(.62) saturate(.9);transition:filter 1.4s ease}
-    html.aod-dim .col-left .watch-zone .stack{box-shadow:0 0 0 1px rgba(255,255,255,.05)}
-    html.aod-dim .land-clock{
-      background:rgba(10,16,28,.35);
-      border-color:transparent;box-shadow:none;
-    }
-    html.aod-dim .lc-time{color:rgba(226,238,255,.88)}
-    html.aod-dim .lc-date,html.aod-dim .lc-zone{opacity:.34}
-    html.aod-dim .controls{opacity:.2}
-    html.aod-dim .lc-date,html.aod-dim .lc-zone,html.aod-dim .controls{transition:opacity 1.6s ease}
+    /* 自动暗化已关闭：仅保留像素微移 */
   }
 </style>
 </head>
@@ -2835,10 +2825,10 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
     });
   }
 
-  /* ============ 横屏防烧屏守卫 ============ */
+  /* ============ 横屏防烧屏：像素微移（不自动暗化） ============ */
   (function aodGuard(){
     var mq = window.matchMedia("(orientation: landscape) and (max-height: 620px)");
-    var shiftTimer = null, idleTimer = null, started = false;
+    var shiftTimer = null, started = false;
 
     function shift(){
       if (!mq.matches) return;
@@ -2848,39 +2838,22 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
       document.documentElement.style.setProperty("--aod-x", x.toFixed(1) + "px");
       document.documentElement.style.setProperty("--aod-y", y.toFixed(1) + "px");
     }
-    function dimNow(){ document.documentElement.classList.add("aod-dim"); }
-    function wake(){
-      document.documentElement.classList.remove("aod-dim");
-      armIdle();
-    }
-    function armIdle(){
-      clearTimeout(idleTimer);
-      /* 常亮模式下更快进入暗化，减少长时间高亮 */
-      var wait = (typeof wakeWant !== "undefined" && wakeWant) ? 60000 : 120000;
-      idleTimer = setTimeout(dimNow, wait);
-    }
     function start(){
       if (started) return;
       started = true;
       shift();
       shiftTimer = setInterval(shift, 45000);
-      armIdle();
     }
     function stop(){
       started = false;
-      clearInterval(shiftTimer); clearTimeout(idleTimer);
+      clearInterval(shiftTimer);
       document.documentElement.style.setProperty("--aod-x", "0px");
       document.documentElement.style.setProperty("--aod-y", "0px");
-      document.documentElement.classList.remove("aod-dim");
     }
-    ["pointerdown","touchstart","mousemove","keydown","wheel"].forEach(function(e){
-      addEventListener(e, wake, { passive: true });
-    });
     if (mq.addEventListener) mq.addEventListener("change", function(){ mq.matches ? start() : stop(); });
     if (mq.matches) start();
 
-    /* 调试/测试钩子 */
-    window.MurphAOD = { shift: shift, dim: dimNow, wake: wake };
+    window.MurphAOD = { shift: shift, stop: stop, on: function(){ return started; } };
   })();
 
   /* 地图可见性：离屏暂停动画，省掉每帧 SVG 重排 */
