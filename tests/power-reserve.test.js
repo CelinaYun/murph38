@@ -260,6 +260,34 @@ function paramsOf(p, override) {
   eq("T-3. 中段 precision=normal", r2.precision, "normal");
 }
 
+/* ---------- 充能档位（久坐 / 日常 / 运动） ---------- */
+{
+  const params = paramsOf(profile("Hamilton", "H-10"));
+  eq("TIER-0. activityHours 久坐 = 1.5", PR.activityHours(0.3), 1.5);
+  eq("TIER-1. activityHours 日常 = 2.5", PR.activityHours(1.0), 2.5);
+  eq("TIER-2. activityHours 运动 = 3.5", PR.activityHours(2.6), 3.5);
+
+  const tFull = params.tFullHours.value;   // 80h
+  [["久坐", 0.3, 1.5], ["日常", 1.0, 2.5], ["运动", 2.6, 3.5]].forEach(([label, accel, k]) => {
+    const st = PR.createRuntimeState({ soc: 0.5, wearState: "ON_WRIST", lastUpdateAtMs: 0 });
+    st.accelRms = accel;
+    const out = PR.step(st, params, null, H);       // 佩戴 1 小时
+    const gainH = (out.soc - 0.5) * tFull;
+    approx(`TIER-${label} 佩戴 1h 补回续航`, gainH, k, 1e-6);
+  });
+
+  const manual = paramsOf(profile("Hamilton", "H-10"), { tFullHours: 80 });
+  const stM = PR.createRuntimeState({ soc: 0.5, wearState: "ON_WRIST", lastUpdateAtMs: 0 });
+  stM.accelRms = 2.6;
+  const outM = PR.step(stM, Object.assign({}, manual, { windingType: "MANUAL" }), null, H);
+  approx("TIER-3. 手动表佩戴不充能", outM.soc, 0.5, 1e-9);
+
+  const stCap = PR.createRuntimeState({ soc: 0.98, wearState: "ON_WRIST", lastUpdateAtMs: 0 });
+  stCap.accelRms = 2.6;
+  const outCap = PR.step(stCap, params, null, H);
+  ok("TIER-4. 满链不累积虚高", outCap.soc === 1 && outCap.overflow === true, `soc=${outCap.soc}, overflow=${outCap.overflow}`);
+}
+
 /* ---------- 汇总 ---------- */
 console.log("\n动力储备估算 · 单元测试\n" + "=".repeat(46));
 results.forEach(l => console.log(l));

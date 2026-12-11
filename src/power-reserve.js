@@ -419,6 +419,14 @@
     return CONST.ACTIVITY.DAILY;
   }
 
+  /* 加速度 → 档位名称（久坐 / 日常 / 运动） */
+  function activityLabel(accelRms) {
+    if (!isNum(accelRms)) return "日常活动强度";
+    if (accelRms < CONST.ACCEL_SEDENTARY_MAX) return "久坐强度";
+    if (accelRms > CONST.ACCEL_SPORT_MIN) return "运动强度";
+    return "日常活动强度";
+  }
+
   /* 加速度 → 每佩戴 1 小时补回的续航小时 */
   function activityHours(accelRms) {
     if (!isNum(accelRms)) return CONST.K_HOURS.DAILY;
@@ -570,7 +578,8 @@
       overrides: (params.overrides || []).slice(),
       assumptions: [
         "摘下期间未佩戴、未上链",
-        "未接加速度传感器，充能按日常活动强度（每戴 1 小时补 2.5 小时续航）估算",
+        "充能按" + activityLabel(state.accelRms) + "（每戴 1 小时补 " +
+          activityHours(state.accelRms) + " 小时续航）估算" + (isNum(state.accelRms) ? "" : "，未接加速度传感器"),
         "擒纵功率近似恒定，剩余能量随时间线性下降",
         "环境温度 20–25°C"
       ],
@@ -619,6 +628,7 @@
     estimateOnOffWrist: estimateOnOffWrist,
     kappaOf: kappaOf,
     activityFactor: activityFactor,
-    activityHours: activityHours
+    activityHours: activityHours,
+    activityLabel: activityLabel
   };
 });

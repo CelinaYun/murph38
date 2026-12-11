@@ -1464,6 +1464,20 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
     }
     /* 自动暗化已关闭：仅保留像素微移 */
   }
+
+  .bt-tier{display:flex;align-items:center;gap:5px;margin-top:9px;
+    font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:rgba(150,172,198,.9)}
+  .bt-tier button{
+    font-family:inherit;font-size:9px;letter-spacing:.06em;color:rgba(190,210,235,.72);
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);
+    border-radius:999px;padding:3px 9px;cursor:pointer;transition:.25s;
+  }
+  .bt-tier button:hover{color:#e8f2ff;border-color:rgba(255,255,255,.24)}
+  .bt-tier button.on{
+    color:#06121f;background:linear-gradient(180deg,#a9e8c4,#6ed39a);
+    border-color:transparent;font-weight:500;
+  }
+  .bt-tier em{margin-left:auto;font-style:normal;color:rgba(150,178,208,.75);letter-spacing:.04em}
 </style>
 </head>
 <body>
@@ -2471,6 +2485,14 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
     return CONST.ACTIVITY.DAILY;
   }
 
+  /* 加速度 → 档位名称（久坐 / 日常 / 运动） */
+  function activityLabel(accelRms) {
+    if (!isNum(accelRms)) return "日常活动强度";
+    if (accelRms < CONST.ACCEL_SEDENTARY_MAX) return "久坐强度";
+    if (accelRms > CONST.ACCEL_SPORT_MIN) return "运动强度";
+    return "日常活动强度";
+  }
+
   /* 加速度 → 每佩戴 1 小时补回的续航小时 */
   function activityHours(accelRms) {
     if (!isNum(accelRms)) return CONST.K_HOURS.DAILY;
@@ -2622,7 +2644,8 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
       overrides: (params.overrides || []).slice(),
       assumptions: [
         "摘下期间未佩戴、未上链",
-        "未接加速度传感器，充能按日常活动强度（每戴 1 小时补 2.5 小时续航）估算",
+        "充能按" + activityLabel(state.accelRms) + "（每戴 1 小时补 " +
+          activityHours(state.accelRms) + " 小时续航）估算" + (isNum(state.accelRms) ? "" : "，未接加速度传感器"),
         "擒纵功率近似恒定，剩余能量随时间线性下降",
         "环境温度 20–25°C"
       ],
@@ -2671,7 +2694,8 @@ Couldn't find the requested file /lib/Latin/MiSansLatin-Normal.min.css in misans
     estimateOnOffWrist: estimateOnOffWrist,
     kappaOf: kappaOf,
     activityFactor: activityFactor,
-    activityHours: activityHours
+    activityHours: activityHours,
+    activityLabel: activityLabel
   };
 });
 /* ==== 内联：watch-db.json（构建注入，勿手改） ==== */
@@ -3862,7 +3886,7 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
       var params = PR.resolveProfile(rotProfileOf(w), rotOverrideOf(w), WATCH_REPO);
       if (params.disabled) return;
       var rt = rotRuntimeOf(w, now, params.tFullHours.value);
-      var st = PR.step(PR.createRuntimeState(rt), params, null, now);
+      var st = PR.step(rotStateOf(rt), params, null, now);
       st.wearState = nextState;
       if (nextState === "OFF_WRIST") st.offWristAtMs = now;
       else st.offWristAtMs = null;
@@ -4031,6 +4055,18 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
         var stopEl = btEl.querySelector("[data-bt-stop]");
         if (pctEl) pctEl.textContent = (socPct == null) ? "—" : (Math.round(socPct) + "%");
         if (tagEl) tagEl.textContent = pst.text;
+
+        var tierWrap = btEl.querySelector("[data-tier]");
+        if (tierWrap){
+          var tBtns = tierWrap.querySelectorAll("[data-tier-val]");
+          for (var tb = 0; tb < tBtns.length; tb++){
+            tBtns[tb].classList.toggle("on", tBtns[tb].getAttribute("data-tier-val") === rotTier);
+          }
+          var rateEl = tierWrap.querySelector("[data-tier-rate]");
+          if (rateEl){
+            rateEl.textContent = "+" + ROT_TIERS[rotTier].k.toFixed(1).replace(".0","") + "h / 1h 佩戴";
+          }
+        }
         if (leftEl){
           leftEl.textContent = wornNow
             ? "佩戴充能中"
@@ -4124,6 +4160,31 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
   }
 
   /* 运行时状态：soc / variance / 佩戴状态，持久化在 rot.rt[w] */
+  /* 充能档位：久坐 / 日常 / 运动 —— 影响「每戴 1 小时补回多少续航」 */
+  var ROT_TIER_KEY = "murph38.tier.v1";
+  var ROT_TIERS = {
+    SEDENTARY: { accel: 0.30, k: 1.5, label: "久坐" },
+    DAILY:     { accel: 1.00, k: 2.5, label: "日常" },
+    SPORT:     { accel: 2.60, k: 3.5, label: "运动" }
+  };
+  var rotTier = "DAILY";
+  try {
+    var tierSaved = localStorage.getItem(ROT_TIER_KEY);
+    if (tierSaved && ROT_TIERS[tierSaved]) rotTier = tierSaved;
+  } catch (e) {}
+
+  function rotStateOf(rt){
+    var st = PR.createRuntimeState(rt);
+    st.accelRms = ROT_TIERS[rotTier].accel;
+    return st;
+  }
+  function rotSetTier(t){
+    if (!ROT_TIERS[t]) return;
+    rotTier = t;
+    try { localStorage.setItem(ROT_TIER_KEY, t); } catch (e) {}
+    rotRender();
+  }
+
   function rotRuntimeOf(w, now, reserveH){
     if (!rot.rt) rot.rt = {};
     var rt = rot.rt[w];
@@ -4247,9 +4308,9 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
     }
     var st;
     try {
-      st = PR.step(PR.createRuntimeState(rt), params, null, now);
+      st = PR.step(rotStateOf(rt), params, null, now);
     } catch (e) {
-      st = PR.createRuntimeState(rt);
+      st = rotStateOf(rt);
     }
     var res;
     try {
@@ -4326,6 +4387,13 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
         '<div class="bt-foot">' +
           '<span data-bt-left>—</span>' +
           '<span data-bt-stop>—</span>' +
+        '</div>' +
+        '<div class="bt-tier" data-tier>' +
+          '<span>充能档位</span>' +
+          '<button type="button" data-tier-val="SEDENTARY">久坐</button>' +
+          '<button type="button" data-tier-val="DAILY">日常</button>' +
+          '<button type="button" data-tier-val="SPORT">运动</button>' +
+          '<em data-tier-rate>+2.5h/1h</em>' +
         '</div>' +
         '<div class="bt-meta"><b data-mv-name>—</b><em data-mv-vph>—</em></div>' +
       '</div>' +
@@ -4627,6 +4695,15 @@ window.WATCH_DB_JSON = {"schemaVersion":2,"updatedAt":"2026-12-08","note":"动�
     rotRoot.addEventListener("click", function(e){
       var target = e.target;
       if (!target || !target.closest) return;
+      var tierBtn = target.closest("[data-tier-val]");
+      if (tierBtn){
+        var tv = tierBtn.getAttribute("data-tier-val");
+        if (tv && tv !== rotTier){
+          rotSetTier(tv);
+          rotSay("充能档位：" + ROT_TIERS[rotTier].label + "（每戴 1 小时补 " + ROT_TIERS[rotTier].k + " 小时）");
+        }
+        return;
+      }
       var anchorBtn = target.closest("[data-anchor]");
       if (anchorBtn){ rotAnchor(anchorBtn.getAttribute("data-anchor")); return; }
       var openBtn = target.closest("[data-open]");
